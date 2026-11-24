@@ -118,7 +118,7 @@ def main() -> int:
     canon = [o.replace("build/obj/", "build/canon/") for o in objs]
     canon.append("build/canon/_layout.obj")
     canon.append("build/canon/_narrow.obj")
-    n += ["", f"build {' '.join(canon)}: canon {' '.join(objs)} | tools/canon.py config/symbols.json",
+    n += ["", f"build {' '.join(canon)}: canon {' '.join(objs)} | tools/canon.py config/symbols.json config/narrow.json",
           "build build/res/advcore.res: rc game/res/advcore.rc | build/res/advcore.ico",
           f"build build/bin/ADVcore.exe | build/ADVcore.map: link {' '.join(canon)} build/res/advcore.res",
           "default build/bin/ADVcore.exe", ""]

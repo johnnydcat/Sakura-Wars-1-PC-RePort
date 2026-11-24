@@ -277,6 +277,9 @@ def main() -> int:
 
     library: dict[bytes, set] = {}
     widen = []   # (object, symbol, key, how) of the functions that return less than 32 bits
+    as_original = {}   # the ones the original program widens another way than their declared type says
+    if (config.parent / "narrow.json").exists():
+        as_original = json.loads((config.parent / "narrow.json").read_text(encoding="utf-8"))["functions"]
     for obj in objs:
         for i, name, _, section, storage in obj.symbols():
             if storage not in (EXTERNAL, WEAK):
@@ -288,7 +291,7 @@ def main() -> int:
                 new = b"_" + key
                 kind = RETURNS.match(name)
                 if section > 0 and kind and kind.group(1) in WIDEN:
-                    widen.append((obj, i, key, WIDEN[kind.group(1)]))
+                    widen.append((obj, i, key, as_original.get(key.decode(), {}).get("widen", WIDEN[kind.group(1)])))
                     continue
             else:
                 plain = by_key.get(key, b"")

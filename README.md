@@ -113,7 +113,8 @@ objects before the link:
 - a function that returns a `bool`, a `char` or a `short` gets a stub that widens its result to 32 bits. The
   game's callers read the whole register (`IsCrossFadeDone() == 1`), which Visual C++ 6 happened to fill and a
   current compiler doesn't: without the stubs fades ended at once and battles' opening events never ran
-  (`port/narrow.cpp`).
+  (`port/narrow.cpp`). `tools/narrow_check.py` compares each stub with what the function's code in the original
+  program leaves in the register; the eleven the original widens without the sign are in `config/narrow.json`.
 
 ## Keeping up with the decompilation
 

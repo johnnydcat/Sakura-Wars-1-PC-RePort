@@ -1,0 +1,106 @@
+{
+ "about": "Functions the source declares as returning a char or a short whose code in the original program widens the result without the sign: their stubs zero-extend (widen 0: a byte, 2: a word). Written by tools/narrow_check.py --write; tools/canon.py reads it.",
+ "functions": {
+  "func_0042FFC0": {
+   "widen": 2,
+   "name": "MapPushStairsTeito",
+   "original": [
+    "CONST 0",
+    "CONST 1",
+    "CONST 2",
+    "CONST 65535",
+    "WIDE call 0x430360"
+   ]
+  },
+  "func_00470910": {
+   "widen": 0,
+   "name": "SlgCommandMenuMode",
+   "original": [
+    "LOW8 over WIDE call 0x470a70",
+    "LOW8 over WIDE call 0x475150",
+    "LOW8 over WIDE call 0x4754b0",
+    "LOW8 over WIDE call 0x47fa10",
+    "ZERO8"
+   ]
+  },
+  "func_00470B00": {
+   "widen": 0,
+   "name": "SlgCommandAt",
+   "original": [
+    "CONST 29",
+    "ZERO8"
+   ]
+  },
+  "func_0047EA40": {
+   "widen": 2,
+   "name": "SlgFindNearestReachActor",
+   "original": [
+    "LOW16 over SIGN16",
+    "ZERO16"
+   ]
+  },
+  "func_0047FFE0": {
+   "widen": 2,
+   "name": "SlgMenuItemAtPointer",
+   "original": [
+    "LOW16 over SIGN16",
+    "LOW16 over WIDE mov eax, dword ptr [edx + 4]",
+    "ZERO16"
+   ]
+  },
+  "func_00486570": {
+   "widen": 2,
+   "name": "KoumaGenFindUnit",
+   "original": [
+    "CONST 0",
+    "LOW16 over WIDE inc eax",
+    "WIDE inc eax",
+    "ZERO16"
+   ]
+  },
+  "func_004BF600": {
+   "widen": 0,
+   "name": "AiFindCharacter",
+   "original": [
+    "CONST 0",
+    "LOW8 over WIDE inc eax",
+    "WIDE inc eax",
+    "ZERO8"
+   ]
+  },
+  "func_004C0300": {
+   "widen": 0,
+   "name": "AiFindNearest",
+   "original": [
+    "LOW8 over WIDE call 0x475010",
+    "ZERO8"
+   ]
+  },
+  "func_004C0490": {
+   "widen": 2,
+   "name": "AiPickMoveCell",
+   "original": [
+    "LOW16 over WIDE inc eax",
+    "ZERO16"
+   ]
+  },
+  "func_004C0AB0": {
+   "widen": 2,
+   "name": "AiPickCellNearPlayers",
+   "original": [
+    "LOW16 over WIDE inc eax",
+    "ZERO16"
+   ]
+  },
+  "func_004C2E00": {
+   "widen": 2,
+   "name": "SlgFindPlacementOfType",
+   "original": [
+    "CONST 0",
+    "LOW16 over WIDE inc eax",
+    "WIDE inc eax",
+    "ZERO16"
+   ]
+  }
+ }
+}
