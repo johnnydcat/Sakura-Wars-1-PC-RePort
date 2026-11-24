@@ -1729,11 +1729,13 @@ int SlgAnyEventFlag(short* flags, int n)
 }
 
 /* (evaluates a condition string: the parser's result) */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgEvalCondition(char* condition)
 {
   g_conditionInput = condition;
   yyparse();
 }
+#pragma optimize("", on)
 
 /* - neither of its notIf flags is set; */
 bool SlgEventNotDone(EventEntry* event)

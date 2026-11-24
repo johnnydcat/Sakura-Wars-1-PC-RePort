@@ -225,10 +225,12 @@ int GetFrameTick(void) {
     return D_005C6D14;
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void GetGameTime(void) {
     int GetActiveTime(...);
     GetActiveTime();
 }
+#pragma optimize("", on)
 
 int GetActiveTime(void) {
     return D_005C6D0C;

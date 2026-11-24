@@ -445,6 +445,7 @@ void DrawGaugeBars(GaugeView* view, short* pos) {
 }
 
 /* Show an actor's gauge for a life change n (its kind 2) with the change of its unit.healHp (the hp a heal gives back). */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void ShowActorLifeGauge(SlgActor* actor, short n) {
     short StartDamageGauge(void*, unsigned short, short, short, short);
     GaugeSource data;
@@ -458,8 +459,10 @@ void ShowActorLifeGauge(SlgActor* actor, short n) {
     data.field_10 = n;
     StartDamageGauge(&data, actor->unit.healHp, 0, 0, 0);
 }
+#pragma optimize("", on)
 
 /* Show an actor's gauge for a kiai gain by its trust (SlgGetTrustLevel, SlgTrustKiai), the number showing it. */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void ShowActorKiaiGauge(SlgActor* actor, short n) {
     int SlgGetTrustLevel(...); int SlgTrustKiai(...); int StartDamageGauge(...);
     GaugeSource data;
@@ -475,6 +478,7 @@ void ShowActorKiaiGauge(SlgActor* actor, short n) {
     x = SlgTrustKiai(x);
     StartDamageGauge(&data, 0, x, 0, 1);
 }
+#pragma optimize("", on)
 
 /* 1 while the gauge in a slot is shown. */
 int IsGaugeShown(short slot) {

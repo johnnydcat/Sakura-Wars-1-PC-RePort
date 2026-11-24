@@ -19,3 +19,6 @@ once it has been played and looked right.
   moves on their turn, the battle menus under the mouse, and walking the theatre's stairs.
 - Sound: only the title and one battle's music were listened to. Still: voices against the lips, effects, the
   movies' sound in step with the picture.
+- The optimised build (`--opt o2`): swept only (every script and battle starts, as without optimisation). Play it
+  as the plain one was: a battle with its animations and gauges, a minigame, a movie, the theatre. And battle 20
+  (`-stage 20`): its start reads the command menu before it is set up, now skipped (`SlgCommWinInput`).

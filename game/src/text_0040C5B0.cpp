@@ -155,9 +155,11 @@ void WindowAddSprNode(CDdrawWindow* w, int sprBuffer)
 
 void WindowRemoveSprNode(CDdrawWindow* w,int sprBuffer){WindowSpr** q=&w->windowSprites;WindowSpr* s=*q;while(s){if(sprBuffer==s->sprBuffer){*q=s->next;RemoveSprBufVar(&s->sprBuffer);::operator delete(s);return;}q=&s->next;s=*q;}}
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void WindowPutSpr(CDdrawWindow* w, int sprite, int x, int y, int i, int colorKey) {
     WindowPutSprEx(w, sprite, x, y, i, colorKey, 0, 0);
 }
+#pragma optimize("", on)
 
 /* puts a sprite on one of the window's sprites ("PutSprWindow"), kept in its list */
 int WindowPutSprEx(CDdrawWindow* w,int sprite,int x,int y,int i,int colorKey,int priority,int flags){if(!w)return 0;int s=PutSpriteOnSurface("PutSprWindow",sprite,x,y,GetSpriteSurface(w->sprites[i]),colorKey,priority,flags);WindowAddSprNode(w,s);return s;}

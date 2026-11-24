@@ -813,11 +813,13 @@ int SlgPlayAnime(int resource, int bank, SlgAnime* anime, int surface)
 }
 
 /* SlgPlayAnime with the flip given. */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgPlayAnimeFlip(int resource, int bank, SlgAnime* anime, int surface, short flip)
 {
     anime->flip = flip;
     SlgPlayAnime(resource, bank, anime, surface);
 }
+#pragma optimize("", on)
 
 /* Sets an anime handle's depth. */
 void SlgSetAnimeHandleDepth(int handle, int depth)
@@ -1308,10 +1310,12 @@ void func_0046BA10(void)
 }
 
 /* The music's volume fades. */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgFadeBgmToHalfSlow(void)
 {
     BgmSetVolume(50, 200);
 }
+#pragma optimize("", on)
 
 void SlgFadeBgmToFullSlow(void)
 {
@@ -1404,9 +1408,11 @@ void func_0046BC00(void)
 {
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void func_0046BC10(void)
 {
 }
+#pragma optimize("", on)
 
 /* Stops the music, the SE and the voice. */
 void SlgStopSounds()

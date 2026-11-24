@@ -562,10 +562,12 @@ if(!obj->name&&RemoveFromSprBuffer(id))FreeSprBuf(id);}
 --count;node=next;}if(!count)break;--index;--head;}while(index>=0);
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void DrawPlaneSpritesOnBack(int plane)
 {
   DrawPlaneSprites(plane,GetSurface(SURFACE_BACK));
 }
+#pragma optimize("", on)
 
 /* Draws the plane's buffer on dst, where the plane is. */
 int DrawPlaneSprites(int plane,IDirectDrawSurface* dst){IDirectDrawSurface* p=GetSurface(plane);if(!p)return 0;SprBuffer* buffer=FindSprBuffer(plane,p);if(buffer){Plane* q=GetPlane(plane);if(q){DrawSprBuffer(buffer,q->x,q->y,dst);return 1;}DrawSprBuffer(buffer,0,0,dst);}return 1;}

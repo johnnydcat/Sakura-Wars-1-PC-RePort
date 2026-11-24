@@ -140,8 +140,14 @@ objects before the link:
 - **Not played through.** Seen running so far: the opening credits and movie, the title screen and its menu, the
   first chapter's title card and first scene, and the debug menu. Also tried: saving, loading a save into the first battle (its
   opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
-- **Built without optimisation** (`--opt od`). The decompiled code leans on things an optimiser may not keep (a
-  function declared `void` whose caller reads a result, for one). `--opt o1` and `o2` exist to try.
+- **The optimised build (`--opt o2`) is swept, not played.** Without optimisation (`--opt od`) is still the
+  default. The decompiled code leans on things an optimiser doesn't keep: 28 functions are written `void` though
+  their callers read what they leave in eax (one such call dropped, and an animation loop never ended).
+  `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked
+  `#pragma optimize("", off)` in the game's source. With that, `tools/sweep.py` gives the same result for both
+  builds: every script and battle starts and runs, but `0107` (the game's own missing-file message, a script
+  started without its story). Not reviewed: 39 places the compiler says a variable may be used unset
+  (`/W4`, C4701 and C4703); they are the original's too, and whatever they read differs in any rebuild.
 - **Game pads**: none yet (the original took the first DirectInput joystick).
 - **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
   and GDI text still do.

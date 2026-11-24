@@ -1,0 +1,65 @@
+{
+ "about": "Functions the source defines as void whose callers in the original program use what they leave in eax. The files that define one are built without optimisation (tools/configure.py). Written by tools/void_check.py --write.",
+ "files": {
+  "text_00401000.cpp": [
+   "StartRandomBlink",
+   "SetAnimeZoom4"
+  ],
+  "text_0040A5C0.cpp": [
+   "DrawPlaneSpritesOnBack"
+  ],
+  "text_0040C5B0.cpp": [
+   "WindowPutSpr"
+  ],
+  "text_0040FD60.cpp": [
+   "DebugTrace0",
+   "DebugOutput0",
+   "DebugOutput"
+  ],
+  "text_00411E80.cpp": [
+   "BgmGetVolume",
+   "SeGetVolume"
+  ],
+  "text_004150D0.cpp": [
+   "GetGameTime"
+  ],
+  "text_0043BA10.cpp": [
+   "func_0043D7A0"
+  ],
+  "text_0044A260.cpp": [
+   "MgIsVoiceOn"
+  ],
+  "text_0046A58C.cpp": [
+   "SlgPlayAnimeFlip",
+   "SlgFadeBgmToHalfSlow",
+   "func_0046BC10"
+  ],
+  "text_004725C0.cpp": [
+   "SlgRaiseByCellHeight"
+  ],
+  "text_004741B0.cpp": [
+   "SlgIsSeStopped"
+  ],
+  "text_00474EF0.cpp": [
+   "SlgEvalCondition"
+  ],
+  "text_0047EB00.cpp": [
+   "SlgDrawSystemSprite",
+   "SlgShowDamageGauge"
+  ],
+  "text_00481590.cpp": [
+   "ShowActorLifeGauge",
+   "ShowActorKiaiGauge"
+  ],
+  "text_004BF210.cpp": [
+   "AiMoveToCell"
+  ],
+  "text_004CE3E0.cpp": [
+   "func_004CF4D0",
+   "func_004CF4F0",
+   "EventPlayMovieInWindow",
+   "EventPlayMovieFullScreen",
+   "AddFixSprite"
+  ]
+ }
+}

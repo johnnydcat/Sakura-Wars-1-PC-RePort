@@ -119,7 +119,7 @@ def main() -> int:
     parser.add_argument("--only", choices=["scenes", "stages"])
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
-    out = Path(args.out)
+    out = Path(args.out).resolve()   # (the game is given its folder: not relative to where it starts)
     out.mkdir(parents=True, exist_ok=True)
     folder = own_folder(Path(args.dir), out)
     scenes = sorted(p.stem for p in (folder / "MACRO").glob("*.BIN") if re.fullmatch(r"\d{4}", p.stem))

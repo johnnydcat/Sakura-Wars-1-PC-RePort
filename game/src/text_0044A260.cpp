@@ -1735,10 +1735,12 @@ void MgIsBgmPlaying(void) {
 }
 
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void MgIsVoiceOn(void) {
     int MgIsVoicePlaying(...);
     MgIsVoicePlaying();
 }
+#pragma optimize("", on)
 
 int MgsStartTalk(int);
 int MgStartTalk(int text) { return MgsStartTalk(text); }

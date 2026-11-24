@@ -338,10 +338,12 @@ default:p->kind=HANDLE_OVER;return 1;
 }return 1;
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void StartRandomBlink(int a0, int a1, int a2, int a3, int a4, int a5) {
     int StartRandomBlinkEx(...);
     StartRandomBlinkEx(a0, 0, a1, a2, a3, a4, a5);
 }
+#pragma optimize("", on)
 
 void func_00403F83(int,int);
 /* pushes ecx and eax and calls func_00403F83, which jumps through the table after this call */
@@ -1261,9 +1263,11 @@ void SetAnimeScale(int id, int scaleX, int scaleY) {
 
 int SetAnimeScaleEx(int id,int scaleX,int scaleY,int update) {HandleTask* p=GetHandleTask(id); if(!p)return 0; if(p->state==2)return 0; AnimeDesc* q=AnimeOf(p); q->scaleX=scaleX; q->scaleY=scaleY; RedrawAnime(q,update); return 1;}
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SetAnimeZoom4(int id, int top, int right, int bottom, int left) {
     SetAnimeZoom4Ex(id, top, right, bottom, left, 1);
 }
+#pragma optimize("", on)
 
 int SetAnimeZoom4Ex(int id,int top,int right,int bottom,int left,int update) { HandleTask* p=GetHandleTask(id); if(!p)return 0; if(p->state==2)return 0; AnimeDesc* q=AnimeOf(p); if(!q->zoom4)q->zoom4=(int*)::operator new(16); q->zoom4[0]=top; q->zoom4[1]=right; q->zoom4[2]=bottom; q->zoom4[3]=left; RedrawAnime(q,update); return 1;}
 

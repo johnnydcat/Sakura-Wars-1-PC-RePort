@@ -14,10 +14,12 @@ void ClearSurfaceRect(int,RectFE90,int);
 
 /* The debug output: DebugTraceN(format, N values) prints with up to N values (DebugOutput formats with four). The
  * release build's DebugOutput does nothing. */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void DebugTrace0(const char* format, ...) {
     int DebugOutput0(...);
     DebugOutput0(format);
 }
+#pragma optimize("", on)
 
 void DebugTrace1(const char* format, ...) {
     int DebugOutput1(...);
@@ -46,10 +48,12 @@ void DebugTrace4(const char* format, ...) {
     DebugOutput(format, a1, a2, a3, a4);
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void DebugOutput0(int a0) {
     int DebugOutput(...);
     DebugOutput(a0, 0, 0, 0, 0);
 }
+#pragma optimize("", on)
 
 void DebugOutput1(int a0, int a1) {
     int DebugOutput(...);
@@ -68,7 +72,9 @@ void DebugOutput3(int a0, int a1, int a2, int a3) {
 
 /* PORT: the released program's DebugOutput is empty (`void DebugOutput(void) {}`); the port's prints the trace
    (port/debug.cpp). */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void DebugOutput(const char* format,int a,int b,int c,int d) { Port_DebugOutput(format,a,b,c,d); }
+#pragma optimize("", on)
 
 /* (unclear: nothing calls it) surface 10 moved up y rows, the rows freed at its bottom cleared */
 void func_0040FE90(int y) {

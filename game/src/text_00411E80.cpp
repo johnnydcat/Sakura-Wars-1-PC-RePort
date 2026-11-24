@@ -181,7 +181,9 @@ StreamFade(now);
 if(g_sound.curStream.state!=4){StreamUpdatePosition();if(StreamIsDue(now))r=StreamFill();}
 g_sound.bgm=g_sound.cur;g_sound.bgmStream=g_sound.curStream;return r;}
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void BgmGetVolume() { g_sound.cur=g_sound.bgm; g_sound.curStream=g_sound.bgmStream; StreamGetVolume(); g_sound.bgm=g_sound.cur; g_sound.bgmStream=g_sound.curStream; }
+#pragma optimize("", on)
 
 int BgmSetVolume(unsigned volume,int frames) {g_sound.cur=g_sound.bgm;g_sound.curStream=g_sound.bgmStream;StreamSetVolume(volume,frames);g_sound.bgm=g_sound.cur;g_sound.bgmStream=g_sound.curStream;return 1;}
 
@@ -221,7 +223,9 @@ StreamFade(now);
 if(g_sound.curStream.state!=4){StreamUpdatePosition();if(StreamIsDue(now))r=StreamFill();}
 g_sound.se=g_sound.cur;g_sound.seStream=g_sound.curStream;return r;}
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SeGetVolume() { g_sound.cur=g_sound.se; g_sound.curStream=g_sound.seStream; StreamGetVolume(); g_sound.se=g_sound.cur; g_sound.seStream=g_sound.curStream; }
+#pragma optimize("", on)
 
 int SeSetVolume(unsigned volume,int frames) {g_sound.cur=g_sound.se;g_sound.curStream=g_sound.seStream;StreamSetVolume(volume,frames);g_sound.se=g_sound.cur;g_sound.seStream=g_sound.curStream;return 1;}
 

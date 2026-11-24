@@ -879,15 +879,19 @@ int func_004CF4B0(SlgActor* actor)
   return 1;
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void func_004CF4D0(int type, int b)
 {
   func_004CF4B0(FindEventActorOf(type, b));
 }
+#pragma optimize("", on)
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void func_004CF4F0(int side, int unit)
 {
   func_004CF4B0(FindUnitActor(side, unit));
 }
+#pragma optimize("", on)
 
 /* The actor's flags (0x80: shown blinking? SlgShowActor then; unclear). */
 void SetActorFlags(SlgActor* actor, unsigned bits)
@@ -2042,15 +2046,19 @@ int EventFadeOutBg(int frames, int percent)
   return result;
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void EventPlayMovieInWindow(int a, int b)
 {
   EventPlayMovie(a, b, 0);
 }
+#pragma optimize("", on)
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void EventPlayMovieFullScreen(int a, int b)
 {
   EventPlayMovie(a, b, 1);
 }
+#pragma optimize("", on)
 
 /* Plays "Movie\Movie%03d.mpg" (a * 100 + b; c: PlayMovieFullScreen instead of PlayMovieInWindow) on a cleared screen,
    skipped with button 1 or 3, then fades back in; 1 once over. */
@@ -2246,11 +2254,13 @@ void AddFixSprites(const FixSpriteEntry* p)
   }
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void AddFixSprite(int type, int sprites, int x, int y)
 {
   void FixSpriteTask(SlgTask* task);
   AddFixTask(type, sprites, FixSpriteTask, x, y);
 }
+#pragma optimize("", on)
 
 FixData* GetFixData(SlgTask* task)
 {

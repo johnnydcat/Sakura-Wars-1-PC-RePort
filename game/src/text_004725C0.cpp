@@ -818,12 +818,14 @@ int SlgCellAt(int* p, int fallback)
 }
 
 /* A point raised by the height of its cell (0x30 pixels a step). */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgRaiseByCellHeight(int* out, int* p)
 {
     unsigned cell = SlgCellAt(p, 0);
     out[0] = p[0];
     out[1] = p[1] + (cell & 0x1f) * -0x300000;
 }
+#pragma optimize("", on)
 
 /* A map point (16.16) to the screen's (from its centre). */
 void SlgMapToScreen(int* a, int* b)

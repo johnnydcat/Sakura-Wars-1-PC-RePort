@@ -634,9 +634,11 @@ SprAnimeFrame* GetAnimeFrame(SprAnimeSet* set, int anime, unsigned frame)
 unsigned int GetAnimeFrameCount(SprAnimeSet* set,int anime){if(set && set->animes) return set->animes[anime]->count;return 0;}
 
 /* (GetAnimeFrameDuration's twin) */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void func_0043D7A0(SprAnimeSet* set, int anime, unsigned frame) {
     GetAnimeFrameDuration(set, anime, frame);
 }
+#pragma optimize("", on)
 
 unsigned int GetAnimeFrameDuration(SprAnimeSet* set,int anime,unsigned frame){if(!set)return 0;SprAnimeFrame* f=GetAnimeFrame(set,anime,frame);return f->duration;}
 

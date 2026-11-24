@@ -733,6 +733,7 @@ unsigned short n=(unsigned short)SlgCommWinMoveCommand(COMM_WIN,g_slgCommand);
 unsigned short count=COMM_WIN->count;
 g_slgCommand=n;
 if(n>=count) {n=count-1;g_slgCommand=n;}
+if(!count) return;   /* PORT: no commands set up yet (battle 20's start): the game goes on to read and write SUB_MENUS[65535], past the program's end */
 int last=SUB_MENUS[g_slgCommand].count-1;
 if(IsButtonPressed(6)) {
 do {
@@ -1064,7 +1065,9 @@ short SlgBoxAtPointer(short*,void*,short);short SlgDialogButtons(short);
 void SlgLoadGameOverPicture(){char path[256];char rect[16];g_slgFlags&=0xfff9;g_slgGameOverPicture=0;if(!D_00AE526B)wsprintfA(path,"sakura2\\BG\\GO_Koubu.spr");else wsprintfA(path,"sakura2\\BG\\GO_Jinbu.spr");if(LoadPicture(path,0,0,0,12)==1){GetLastPictureRect(rect);g_slgGameOverPicture=NewSpriteFromSurface(0,0,GetSurface(12),rect,0);}}
 
 /* Draws a system sprite set's sprite at (x, y) in the drawing order depth. */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgDrawSystemSprite(int set,int sprite,int x,int y,int depth){SlgPutSprite(0,GetUnitSprId(SLG_SPRITE_SETS[set].sprites,sprite),x,y,4,1,depth,0);}
+#pragma optimize("", on)
 
 /* The same in the windows' order (-1100). */
 int SlgDrawWindowSprite(int set, int sprite, int x, int y) {
@@ -1213,6 +1216,7 @@ struct SlgGaugeActor {
 };
 
 /* Shows the actor's damage gauge: its hp going down by its damage and its kiai up by what it gains (unit.pair). */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgShowDamageGauge(short index,short a,short b,int c) {
  int StartDamageGauge(void*,short,unsigned short,int,int);
  SlgGaugeActor gauge;
@@ -1226,4 +1230,5 @@ void SlgShowDamageGauge(short index,short a,short b,int c) {
  gauge.field_12=b; gauge.field_10=a;
  StartDamageGauge(&gauge,-SLG_DAMAGE(actor),actor->unit.pair,c,0);
 }
+#pragma optimize("", on)
 

@@ -1528,10 +1528,12 @@ void AiRunTurn(SlgMainState* state)
 }
 
 /* Moves the acting actor to the cell the AI picked (g_aiMoveX, g_aiMoveY). */
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void AiMoveToCell(SlgMainState* state)
 {
     SlgFindPath(state, g_aiMoveX, g_aiMoveY);
 }
+#pragma optimize("", on)
 
 /* DENGEKI_BAKO's step 0: the actor to attack in reach from where it stands: step 1; else step 3 (its turn ends). */
 void DengekiBakoAiCheck()

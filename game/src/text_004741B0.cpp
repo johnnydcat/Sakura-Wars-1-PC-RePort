@@ -528,8 +528,10 @@ int SlgPlaySe400(short n)
     return 1;
 }
 
+#pragma optimize("", off)   /* PORT: its callers use what it leaves in eax (tools/void_check.py) */
 void SlgIsSeStopped(void)
 {
     int SeIsStopped(...);
     SeIsStopped();
 }
+#pragma optimize("", on)
