@@ -114,7 +114,9 @@ int FileOpenInst(const char* name,int mode){int r=-1;if(g_fileIO.dir){char* s=(c
 int FileOpenPrev(const char* name,int mode){int r=-1;if(g_fileIO.prev!=-1){char*s=(char*)::operator new(256);if(g_fileIO.drives[g_fileIO.prev]->mounted){wsprintf(s,"%s%s",g_fileIO.drives[g_fileIO.prev]->path,name);r=FileOpenPath(s,mode);if(r==-1)g_fileIO.prev=-1;else DebugTrace1("FileIO::FileOpenPrev Hit %s\n",s);}::operator delete(s);}return r;}
 
 /* on each drive with a CD in it */
-int FileOpenDrive(const char* name,int mode){g_fileIO.prev=-1;FileScanDrives();char*s=(char*)::operator new(256);int r;int i=0;DriveInfo** p;for(p=g_fileIO.drives;(int)p<(int)(g_fileIO.drives+26);++i,++p){if((*p)->mounted){wsprintf(s,"%s%s",(*p)->path,name);r=FileOpenPath(s,mode);if(r!=-1){g_fileIO.prev=i;DebugTrace1("FileIO::FileOpenDrive Hit %s\n",s);break;}}}::operator delete(s);return r;}
+/* PORT: r starts as -1. The original leaves it unset, so a file that is nowhere, with no CD in any drive, gave
+   whatever was there for a handle (a sound a script names that the game doesn't have: MACRO 0107, 0604). */
+int FileOpenDrive(const char* name,int mode){g_fileIO.prev=-1;FileScanDrives();char*s=(char*)::operator new(256);int r=-1;int i=0;DriveInfo** p;for(p=g_fileIO.drives;(int)p<(int)(g_fileIO.drives+26);++i,++p){if((*p)->mounted){wsprintf(s,"%s%s",(*p)->path,name);r=FileOpenPath(s,mode);if(r!=-1){g_fileIO.prev=i;DebugTrace1("FileIO::FileOpenDrive Hit %s\n",s);break;}}}::operator delete(s);return r;}
 
 int FileFindPath(const char* name, char* out) {
     return FileFind(name, out, 7);

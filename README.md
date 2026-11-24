@@ -55,7 +55,7 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-mute] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-background] [-log]
 ```
 
 | Option | |
@@ -68,6 +68,7 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-unlock` | unlocks what the game opens up as it is played (the title menu's post-game mode with its minigames, the extras' galleries and movies) and saves that to `SAVE\system.dat`, so once is enough |
 | `-scene CCPP` | starts in a script: chapter CC, part PP, as the files of `MACRO` are named (`-scene 0102`) |
 | `-stage N` | starts in battle N (0 to 26) |
+| `-var N=V` | with `-scene` or `-stage`: sets the story's variable N to V first; repeat it for several. Battle 12 needs its units' health from the battle before: `-stage 12 -var 15=100 -var 25=100 -var 35=100 -var 45=100 -var 55=100 -var 65=100 -var 75=100` |
 | `-mute` | no sound |
 | `-background` | the game keeps running while another window is active |
 | `-log` | writes the trace to `port.log` in the game's folder |
@@ -98,7 +99,10 @@ python tools/gamerun.py --seconds 40 --key 6:tab --shot 8:out/menu.png -- -debug
 
 `tools/sweep.py` starts every script and every battle in turn (`-scene`, `-stage`), muted, clicking through their
 messages, and lists the ones that crash, put a message box up, end, or leave the screen black, with a picture of
-each (`build/sweep`). `docs/to-test.md` lists what still needs playing by hand.
+each (`build/sweep`). The run of 2026-11-24: all 27 battles and 58 of the 59 scripts start and run; script 0107,
+started from nothing, asks for a picture and a tune the game doesn't have (`item100.spr`, `sm01m.wav`: numbers it
+makes from variables the story sets before it) and the game puts up its own missing-file box.
+`docs/to-test.md` lists what still needs playing by hand.
 
 By default it runs the game in `build/run`: make that a folder with the game's data in it (links to your game's
 `SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO` and `MOVIE` folders, and a `SAVE` folder of its own, so tests don't touch

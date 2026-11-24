@@ -153,6 +153,7 @@ void GeneralManeger(CGameTask* task)
             }
             /* PORT: -scene and -stage start in a script or a battle (once): as the debug menu's jumps do, but from
                here, where nothing else is running yet. */
+            { int var, value; while (Port_NextVar(&var, &value)) MacroSetVarP(var, (unsigned short)value); }   /* -var */
             if ((r = Port_StartScene()) >= 0) {
                 GetGameState()->scene = (unsigned short)r;
                 GetGameState()->aborted = 1;   /* (the script itself, not the one after it: DecodeMacro) */

@@ -24,6 +24,10 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# What a part needs of the story before it, as -var N=V. Battle 12 (map 13) takes each unit's health from the
+# battle before it (variables 15, 25 ... 75): from nothing they are all 0, every unit is taken off the map at once
+# and the game goes on drawing from sprites it has freed.
+NEEDS = {"stage12": [f"{n}=100" for n in (15, 25, 35, 45, 55, 65, 75)]}
 NOISE = re.compile(r"SpxCache|TEFFECT|^Status=|Driver Open|Stream Open|InitUnit|SePlayStatic|^\s*$")
 
 
@@ -57,6 +61,8 @@ def run(name: str, option: list[str], seconds: float, folder: Path, out: Path) -
         command += ["--click", f"{t}:320,400"]
         t += 1.5
     command += ["--", "-scale", "1", "-debug", "-mute", *option]
+    for var in NEEDS.get(name, []):
+        command += ["-var", var]
     done = subprocess.run(command, capture_output=True)
     text = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
     lines = text.splitlines()

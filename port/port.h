@@ -16,6 +16,8 @@ struct PortOptions {
     int mute;         /* every sound at no volume */
     int scene;        /* -1, or the script (chapter << 8 | part) to start in */
     int stage;        /* -1, or the battle to start in */
+    int vars[64][2];  /* -var N=V: the story's variables to set before -scene or -stage starts */
+    int varCount;
     int background;   /* the game goes on when its window isn't the active one */
 };
 extern PortOptions g_port;

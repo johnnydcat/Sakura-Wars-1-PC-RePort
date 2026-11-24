@@ -108,16 +108,24 @@ def context(thread) -> dict | None:
     return dict(eax=eax, ebx=ebx, ecx=ecx, edx=edx, esi=esi, edi=edi, ebp=ebp, esp=esp, eip=eip)
 
 
-def backtrace(process, regs: dict, symbols: Symbols, limit: int = 40) -> list[str]:
+def backtrace(process, regs: dict, symbols: Symbols, limit: int = 40, arguments: bool = False) -> list[str]:
     out = [symbols.name(regs["eip"])]
     ebp = regs["ebp"]
-    for _ in range(limit):
+    for depth in range(limit):
         frame = read(process, ebp, 8)
         if not frame or len(frame) < 8:
             break
         up, ret = struct.unpack("<II", frame)
         if not ret:
             break
+        if arguments and depth < 6:   # what the function was called with (the build keeps a frame per function)
+            raw = read(process, ebp + 8, 24) or b""
+            out[-1] += "   (" + " ".join(f"{w:08X}" for w in struct.unpack(f"<{len(raw) // 4}I", raw[:len(raw) // 4 * 4])) + ")"
+            if depth < 3:   # and what those point to
+                for w in struct.unpack(f"<{len(raw) // 4}I", raw[:len(raw) // 4 * 4])[:3]:
+                    at = read(process, w, 48) if w >= 0x10000 else None
+                    if at and len(at) == 48:
+                        out[-1] += f"\n        {w:08X}: " +" ".join(f"{v:08X}" for v in struct.unpack("<12I", at))
         out.append(symbols.name(ret))
         if up <= ebp:
             break
@@ -324,7 +332,7 @@ def main() -> int:
                     if regs:
                         raw = read(process, regs["esp"], 4 * 64) or b""
                         words = struct.unpack(f"<{len(raw) // 4}I", raw[:len(raw) // 4 * 4])
-                        first_fault = (address, params, regs, backtrace(process, regs, symbols),
+                        first_fault = (address, params, regs, backtrace(process, regs, symbols, arguments=True),
                                        [w for w in words if symbols.at and symbols.at[0] <= w <= symbols.at[-1] + 0x1000])
                 if fatal and not crashed:
                     crashed = True

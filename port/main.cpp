@@ -1,6 +1,6 @@
 /* Where the program starts: the port's options, the folder the game runs in, then the game's own WinMain.
 
-       ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-mute]
+       ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute]
                    [-background] [-log]
 
    -dir         the game's folder (the one with SAKURA1, SAKURA2, SAKURA3, MACRO, MOVIE and SAVE); by default the
@@ -13,6 +13,7 @@
                 minigames, the extras), and saves that in SAVE\\system.dat: once is enough
    -scene CCPP  starts in a script: chapter CC, part PP, as the files of MACRO are named (-scene 0102)
    -stage N     starts in battle N (0 to 26)
+   -var N=V     with -scene or -stage: sets the story's variable N to V first (any number of them)
    -mute        no sound
    -background  the game goes on while another window is the active one (for tests)
    -log         writes port.log in the game's folder */
@@ -30,6 +31,14 @@ extern "C" int Port_UnlockEnabled(void) { return g_port.unlock; }
 /* the scene or the battle to start in, once (-1: none) */
 extern "C" int Port_StartScene(void) { int scene = g_port.scene; g_port.scene = -1; return scene; }
 extern "C" int Port_StartStage(void) { int stage = g_port.stage; g_port.stage = -1; return stage; }
+extern "C" int Port_NextVar(int* var, int* value)
+{
+    if (g_port.varCount <= 0) return 0;
+    --g_port.varCount;
+    *var = g_port.vars[g_port.varCount][0];
+    *value = g_port.vars[g_port.varCount][1];
+    return 1;
+}
 
 /* the game's WinMain (0x43FC00) */
 extern "C" int __stdcall func_0043FC00(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, int show);
@@ -52,6 +61,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-mute")) g_port.mute = 1;
         else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
         else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
+        else if (!wcscmp(args[i], L"-var") && i + 1 < count) {
+            const wchar_t* text = args[++i];
+            const wchar_t* equals = wcschr(text, L'=');
+            if (equals && g_port.varCount < 64) {
+                g_port.vars[g_port.varCount][0] = _wtoi(text);
+                g_port.vars[g_port.varCount][1] = _wtoi(equals + 1);
+                ++g_port.varCount;
+            }
+        }
     }
     if (!SetCurrentDirectoryW(folder)) {
         MessageBoxW(0, folder, L"Sakura Wars: no such folder", MB_ICONERROR);
