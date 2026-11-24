@@ -27,7 +27,9 @@ struct MapPos {
 /* Its data, in the order the game has it. */
 /* g_slgRangeMode is a variable the game has in .data though it starts at 0 (a zero initialiser goes to .bss without the
    pragma, which puts the globals of the object in a .data section of their own: all of them, so they stay in order). */
-#pragma data_seg(".data")
+/* PORT: the `#pragma data_seg(".data")` here (to its `#pragma data_seg()`) is left out: with a current compiler it
+   puts all the globals between in one section, in the compiler's order. tools/canon.py puts each where the original
+   has it instead, the zero ones too. */
 short g_slgRangeMode = 0;
 short D_005459BA = 0; /* (nothing refers to it by its address) */
 int D_005459BC = 0; /* (nothing refers to it by its address) */
@@ -35,7 +37,7 @@ int g_slgRangeMarkerAnimes[7] = {0, 5, 3, 2, 2, 4, 1};
 short g_slgLineDrops[12] = {0, -3, -5, -7, -8, 0, 0, -3, -5, -7, -8, 0};
 short g_slgAllyLineDrops[6] = {0, -3, -5, -7, -8, 0};
 short g_slgMariaLineDrops[6] = {-1, -3, -5, -7, -8, 0};
-#pragma data_seg()
+/* PORT: (`#pragma data_seg()` left out, as above) */
 
 /* The other objects' data it uses (text_004788F0's, the map's tables, but where said). */
 extern short D_00AF3D00[], D_00AF3D2C[];  /* the search's distances by cell (88 rows of 22; 255: not reached); the

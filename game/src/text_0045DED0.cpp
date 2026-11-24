@@ -36,7 +36,9 @@ void SwimMoveObstacles();
 /* Its data, in the order the game has it. */
 /* D_00542174 is a variable the game has in .data though it starts at 0 (a zero initialiser goes to .bss without the
    pragma, which puts the globals of the object in a .data section of their own: all of them, so they stay in order). */
-#pragma data_seg(".data")
+/* PORT: the `#pragma data_seg(".data")` here (to its `#pragma data_seg()`) is left out: with a current compiler it
+   puts all the globals between in one section, in the compiler's order. tools/canon.py puts each where the original
+   has it instead, the zero ones too. */
 int D_00542174 = 0;   /* (nothing refers to it by its address) */
 int g_swimWave[12] = {   /* the water's wave, a step every 12 frames (MgSetTileMapImage) */
    0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1};
@@ -83,7 +85,7 @@ int** g_swimCourse[22] = {   /* the fixed course: its 22 rows (from the top), ea
 char* g_swimSounds[8] = {   /* the sound effects loaded (MgSetSoundList) */
    "sakura3\\se\\system00.wav", "sakura3\\se\\system01.wav", "sakura3\\se\\system02.wav", "sakura3\\se\\system03.wav", "sakura3\\se\\swim09.wav", "sakura3\\se\\swim07.wav", "sakura3\\se\\swim08.wav", 0};
 
-#pragma data_seg()
+/* PORT: (`#pragma data_seg()` left out, as above) */
 int g_swimFrameDone = 0;
 int g_swimWaveTimer = 0;
 int D_00677778 = 0;

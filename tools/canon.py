@@ -27,7 +27,8 @@ several mangled names. The original build resolved every one of them by address;
   gaps the original had between them (other objects' strings, alignment) are filled by sections of padding,
   written to OUT_DIR/_layout.obj, which must be linked too. So every global is as far from every other as in the
   original program (tools/layout.py checks it in the linked program's map), and code that runs past the end of
-  one array into the next finds what it found there.
+  one array into the next finds what it found there. A global that is zero here but among the original's
+  initialised data (Visual C++ 6 put `= 0` there in some files) gets a section of zeros in its place.
 
 - Narrow results. A function that returns a bool, a char or a short is renamed `_func_X$n`, and `_func_X` becomes
   a stub (OUT_DIR/_narrow.obj, linked too) that calls it and widens its result to 32 bits: the game's callers,
@@ -50,6 +51,7 @@ EXTERNAL, STATIC, WEAK = 2, 3, 105
 CODE, INIT, UNINIT, COMDAT, READ, WRITE = 0x20, 0x40, 0x80, 0x1000, 0x40000000, 0x80000000
 ALIGN = 0x00F00000
 PAGE = 4096
+DATA_END = 0x552000      # where the original program's initialised data ends and its zero data starts
 LAYOUT = "_layout.obj"   # the padding between the game's globals, written beside the objects
 NARROW = "_narrow.obj"   # the stubs that widen the results of functions returning less than 32 bits
 # a C++ function's return type in its mangled name (a free function, a method, a static method)
@@ -78,35 +80,48 @@ def key_of(name: bytes, real: dict) -> bytes | None:
     return real.get(word)
 
 
-def padding(placed: list, lines: list) -> bytes:
+def padding(placed: list, lines: list, promoted: list) -> bytes:
     """An object of nothing but padding: one section for every gap between two of the game's globals that are
     neighbours in the original program, named so the linker puts it between them, and one in front of each group
     that puts the group's first global at its original offset in a page. With it every global of a group is as
     far from every other as in the original program."""
-    sections = []   # (name, size, flags)
+    sections = []   # (name, size, flags, symbols: [(name, offset)])
+    # A global that is zero here (.bss) but among the original's initialised data: a section of zeros in its
+    # place in .data, with its symbols (the object's own section stays, unnamed).
+    for address, size, align, symbols in promoted:
+        sections.append((b".data$g%08X" % address, size, INIT | READ | WRITE | align.bit_length() << 20, symbols))
     for group in (b".rdata", b".data", b".bss"):
         mine = sorted(p for p in placed if p[0] == group)
         if not mine:
             continue
         flags = (UNINIT if group == b".bss" else INIT) | READ | (0 if group == b".rdata" else WRITE)
         first = mine[0][1]
-        sections.append((group + b"$g00000000", first % PAGE or PAGE, flags | 13 << 20))   # (13: 4096 bytes)
+        sections.append((group + b"$g00000000", first % PAGE or PAGE, flags | 13 << 20, []))   # (13: 4096 bytes)
         for (_, a, size, where), (_, b, _, there) in zip(mine, mine[1:]):
             if b > a + size:
-                sections.append((group + b"$g%08X" % (a + size), b - a - size, flags | 1 << 20))
+                sections.append((group + b"$g%08X" % (a + size), b - a - size, flags | 1 << 20, []))
             elif b < a + size:
                 lines.append(f"OVERLAP: D_{a:08X} ({where}, {size:#x} bytes) reaches past D_{b:08X} ({there})")
     strings = bytearray(4)
-    heads, raw = b"", b""
+    heads, raw, table, count = b"", b"", b"", 0
     at = 20 + 40 * len(sections)
-    for name, size, flags in sections:
+    for number, (name, size, flags, symbols) in enumerate(sections, 1):
         ref = b"/%d" % len(strings)
         strings += name + b"\0"
         data = b"" if flags & UNINIT else bytes(size)
         heads += struct.pack("<8sIIIIIIHHI", ref, 0, 0, size, at + len(raw) if data else 0, 0, 0, 0, 0, flags)
         raw += data
+        for symbol, offset in symbols:
+            if len(symbol) <= 8:
+                named = symbol.ljust(8, b"\0")
+            else:
+                named = struct.pack("<II", 0, len(strings))
+                strings += symbol + b"\0"
+            table += named + struct.pack("<IhHBB", offset, number, 0, EXTERNAL, 0)
+            count += 1
     struct.pack_into("<I", strings, 0, len(strings))
-    return struct.pack("<HHIIIHH", 0x14C, len(sections), 0, at + len(raw), 0, 0, 0) + heads + raw + bytes(strings)
+    return (struct.pack("<HHIIIHH", 0x14C, len(sections), 0, at + len(raw), count, 0, 0) + heads + raw + table
+            + bytes(strings))
 
 
 class Obj:
@@ -182,8 +197,8 @@ class Obj:
     def rename(self, i: int, new: bytes) -> None:
         self.table[18 * i:18 * i + 8] = self.name_ref(new)
 
-    def add_symbol(self, name: bytes, value: int, section: int) -> int:
-        self.table += self.name_ref(name) + struct.pack("<IhHBB", value, section, 0x20 if not section else 0, EXTERNAL, 0)
+    def add_symbol(self, name: bytes, value: int, section: int, function: bool = False) -> int:
+        self.table += self.name_ref(name) + struct.pack("<IhHBB", value, section, 0x20 if function else 0, EXTERNAL, 0)
         self.count += 1
         return self.count - 1
 
@@ -217,6 +232,7 @@ def main() -> int:
     data_at: dict[int, tuple] = {}    # address -> (object, section, value, bytes from there to the section's end)
     lines = []
     placed = []                       # (section group, address, size, object's name) of each global's own section
+    promote = []                      # (object, section, address, size): zero here, initialised in the original
     for obj in objs:
         own: dict[int, int] = {}      # section -> the lowest address of the game's data in it
         for _, name, value, section, storage in obj.symbols():
@@ -241,6 +257,10 @@ def main() -> int:
             size, flags = obj.section(section)
             if flags & COMDAT:
                 group = b".bss" if flags & UNINIT else b".data" if flags & WRITE else b".rdata"
+                if group == b".bss" and address < DATA_END:
+                    promote.append((obj, section, address, size))
+                    placed.append((b".data", address, size, obj.path.name))
+                    continue
                 obj.name_section(section, group + b"$g%08X" % address)
                 obj.limit_alignment(section, address & -address)
                 placed.append((group, address, size, obj.path.name))
@@ -306,7 +326,7 @@ def main() -> int:
     stubs: dict[bytes, int] = {}
     for obj, i, key, how in widen:
         obj.rename(i, b"_" + key + b"$n")
-        obj.retarget(i, obj.add_symbol(b"_" + key, 0, 0))
+        obj.retarget(i, obj.add_symbol(b"_" + key, 0, 0, function=True))
         stubs[key] = how
     code, relocs, strings, symbols = b"", b"", bytearray(4), b""
 
@@ -333,18 +353,26 @@ def main() -> int:
     narrow = head + code + relocs + symbols + bytes(strings)
     if not (out_dir / NARROW).exists() or (out_dir / NARROW).read_bytes() != narrow:
         (out_dir / NARROW).write_bytes(narrow)
+    promoted = []
+    for obj, section, address, size in promote:
+        symbols = []
+        for i, name, value, sec, storage in obj.symbols():
+            if sec == section and storage == EXTERNAL and not name.endswith(b"$z"):
+                # the object's own section keeps its symbol under another name (a COMDAT must have one); what
+                # named it names the one in .data
+                symbols.append((name, value))
+                obj.rename(i, name + b"$z")
+                obj.retarget(i, obj.add_symbol(name, 0, 0))
+        _, flags = obj.section(section)
+        align = 1 << (((flags & ALIGN) >> 20) - 1) if flags & ALIGN else 4
+        promoted.append((address, size, min(align, address & -address), symbols))
+    layout = padding(placed, lines, promoted)
     for obj in objs:
         obj.write(out_dir / obj.path.name)
-    layout = padding(placed, lines)
     if not (out_dir / LAYOUT).exists() or (out_dir / LAYOUT).read_bytes() != layout:
         (out_dir / LAYOUT).write_bytes(layout)
-    for group, limit in ((b".bss", 0x552000),):
-        early = [p for p in placed if p[0] == group and p[1] < limit]
-        late = [p for p in placed if p[0] == b".data" and p[1] >= limit]
-        for _, address, _, where in early:
-            lines.append(f"zero here, initialised data in the original: D_{address:08X} ({where})")
-        for _, address, _, where in late:
-            lines.append(f"initialised here, zero in the original: D_{address:08X} ({where})")
+    for _, address, _, where in (p for p in placed if p[0] == b".data" and p[1] >= DATA_END):
+        lines.append(f"initialised here, zero in the original: D_{address:08X} ({where})")
     for key, names in sorted(library.items()):
         lines.append(f"not the game's (left to the libraries): {said(key)}: "
                      + " ".join(sorted(n.decode() for n in names)))

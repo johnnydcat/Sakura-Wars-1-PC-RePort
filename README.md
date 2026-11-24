@@ -129,8 +129,6 @@ objects before the link:
   opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
 - **Built without optimisation** (`--opt od`). The decompiled code leans on things an optimiser may not keep (a
   function declared `void` whose caller reads a result, for one). `--opt o1` and `o2` exist to try.
-- **Layout**: 72 initialised globals of three files (and the startup list) aren't yet at their original distance
-  (`tools/layout.py` lists them).
 - **Game pads**: none yet (the original took the first DirectInput joystick).
 - **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
   and GDI text still do.

@@ -57,7 +57,9 @@ extern char D_0054B0E4[], D_0054B0F4[], D_0054B114[], D_0054B124[], D_0054B134[]
 extern int g_eventStep;
 /* D_0055036C is a variable the game has in .data though it starts at 0 (a zero initialiser goes to .bss without the
    pragma, which puts the globals of the object in a .data section of their own: all of them, so they stay in order). */
-#pragma data_seg(".data")
+/* PORT: the `#pragma data_seg(".data")` here (to its `#pragma data_seg()`) is left out: with a current compiler it
+   puts all the globals between in one section, in the compiler's order. tools/canon.py puts each where the original
+   has it instead, the zero ones too. */
 int D_0055036C = 0;   /* (nothing refers to it by its address) */
 void (*g_map05UnitProcs[18])() = {
     (void (*)())EventUnitPlaceAndPlayOnceDepthDown,
@@ -92,7 +94,7 @@ char D_0055045C[] = "HGU(GBO,USK,30);";
 char D_00550470[] = "F(112);";
 char D_00550478[] = "F(111);";
 char D_00550480[] = "PP(IMA);";
-#pragma data_seg()
+/* PORT: (`#pragma data_seg()` left out, as above) */
 const EventLine D_00524FE0[2] = {
     {239, 50000}, {-1, 0},
 };

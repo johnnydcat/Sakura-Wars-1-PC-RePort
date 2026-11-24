@@ -11,6 +11,7 @@ import re
 import sys
 from pathlib import Path
 
+INITIALISERS = (0x529000, 0x5290C0)   # the original's list of its global objects' initialisers
 DATA_END, RDATA_END = 0x552000, 0x529000   # the original's sections: .rdata to 0x529000, then .data, zero from 0x552000
 
 
@@ -18,8 +19,13 @@ def main() -> int:
     path = Path(sys.argv[1] if len(sys.argv) > 1 else "build/ADVcore.map")
     rows = []
     for line in path.read_text(encoding="mbcs", errors="replace").splitlines():
-        if m := re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+_D_([0-9A-F]{8})\s+([0-9a-f]{8})\s", line):
-            rows.append((int(m.group(1), 16), int(m.group(2), 16)))
+        if m := re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+_D_([0-9A-F]{8})\s+([0-9a-f]{8})\s+(\S+)", line):
+            address = int(m.group(1), 16)
+            # not laid out by address, and needn't be: the startup's list of initialisers (the runtime's section),
+            # and the constants the port defines itself (port/data.cpp)
+            if INITIALISERS[0] <= address < INITIALISERS[1] or m.group(3).startswith("port_"):
+                continue
+            rows.append((address, int(m.group(2), 16)))
     rows.sort()
     groups = {"constants": [], "initialised data": [], "zero data": []}
     for orig, new in rows:
