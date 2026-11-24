@@ -17,11 +17,34 @@ once it has been played and looked right.
   battle's command menu (`SlgCommandMenuMode`, `SlgCommandAt`, `SlgMenuItemAtPointer`), `SlgFindNearestReachActor`,
   `SlgFindPlacementOfType`, `KoumaGenFindUnit`, and the map's stairs (`MapPushStairsTeito`). Watch the enemies'
   moves on their turn, the battle menus under the mouse, and walking the theatre's stairs.
-- Sound: only the title and one battle's music were listened to. Still: voices against the lips, effects, the
-  movies' sound in step with the picture.
+- Sound: listened to by hand on 2026-11-24 and right.
 - The optimised build (`--opt o2`, the default since 2026-11-24). Played by hand that day and right: minigames,
   scenes, the choices with a timer, movies, battle 4's start, and the first battle from a save to the scene after it.
   Also battle 9 (won by destroying the spawners), two battles' boss phases, and the theatre on foot (scene 0101 and the Long Day). Battle 20 (`-stage 20`): its start reads the command menu
   before it is set up, now skipped (`SlgCommWinInput`).
 - A battle started from the debug menu or `-stage` stops at its end with the game's FILE OPEN ERROR for
-  `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Left as it is.
+  `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Not a fault: it stays.
+
+## Variables the compiler says may be used unset
+
+Reviewed 2026-11-24: the 39 warnings (C4701, C4703) of the game's files built with `/O2`. The rule: the game stays
+as the original has it unless it can go wrong.
+
+- Can't happen (the compiler doesn't see that one condition implies the other, or that the first pass of a loop
+  sets it): `text_00401000.cpp` `tick`, `radians`; `text_004102C0.cpp` `joy`; `text_00411450.cpp` `res`;
+  `text_00414130.cpp` `flags`; `text_0041B880.cpp` `result`, `fmt`, `h`, `loaded`; `text_0042D8C0.cpp` `level`;
+  `text_0043BA10.cpp` `ang`; `text_0043E090.cpp` `e`; `text_0044A260.cpp` `saved`; `text_004788F0.cpp` `x`, `y`,
+  `a`, `b` (a facing other than the four loops forever before them); `text_0050DF80.cpp` `lim` (compared only).
+- Only with data the game doesn't have, the original's too, left: a lips text with a letter outside its alphabet
+  (`text_00401000.cpp` `v`); a cross-fade mode other than 0 or 1 (`buffer`); a script's assignment without an
+  operand or operator (`DecodeShiki`'s `dest`, `value`, `rhs`, `op`); a minigame object file naming a picture that
+  isn't a `.spr` (`MgLoadObjectFile`'s `ok`: none of the sixteen `.od` files does); a minigame object that takes
+  its depth from a parent it doesn't have (`v`); the trust panels in a chapter 10 scene other than 1001 to 1003
+  (`LoadTrustRows`' `set`: the original reads a stray pointer there too); `MapDrawHighlight`'s `lastUnit` (an
+  extra redraw at most).
+- Fixed: `DecodeBgFadetone` with backgrounds 3 picks no plane and still reads one's place and size. The original's
+  register held the task there; the port's held anything. It now reads the task as the original does.
+- To watch: Kohran's special attack with a target. Her first robot, once it has turned to the target
+  (`KoranRobo`, `frame`), is placed by a number nothing sets, in the original as well (a stack slot). It can't
+  stop the game (the robot's end goes by the clock); the robot may show in a different place for a moment than
+  the original's does.

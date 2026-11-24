@@ -2844,7 +2844,7 @@ void DecodeBgFadetone(CGameTask* task)
   int BlendSurfaces(int,RECT,int,RECT,int,int);
   int StartCrossFadeRect(int,int,RECT);
   unsigned short bgs, from, to, speed;
-  Plane* plane;
+  Plane* plane = (Plane*)task;   /* PORT: backgrounds 3 picks no plane and the game reads one all the same: the original's register still held task there, so its rect came from the task's memory. Unset, it may point anywhere */
   int i, id;
   RECT a, b, c;
   MacroTaskState* s = (MacroTaskState*)task->data;
