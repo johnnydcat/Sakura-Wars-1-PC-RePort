@@ -141,9 +141,10 @@ objects before the link:
   first chapter's title card and first scene, and the debug menu. Also tried: saving, loading a save into the first battle (its
   opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
 - **The optimised build (`--opt o2`) is swept, not played.** Without optimisation (`--opt od`) is still the
-  default. The decompiled code leans on things an optimiser doesn't keep: 28 functions are written `void` though
+  default. The decompiled code leans on things an optimiser doesn't keep: 30 functions are written `void` though
   their callers read what they leave in eax (one such call dropped, and an animation loop never ended).
-  `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked
+  Two of them are battle conditions called through a table (boss health): unmarked, a battle's win event
+  started at once and the battle hung. `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked
   `#pragma optimize("", off)` in the game's source. With that, `tools/sweep.py` gives the same result for both
   builds: every script and battle starts and runs, but `0107` (the game's own missing-file message, a script
   started without its story). Not reviewed: 39 places the compiler says a variable may be used unset

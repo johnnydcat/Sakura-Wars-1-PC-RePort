@@ -1,5 +1,5 @@
 {
- "about": "Functions the source defines as void whose callers in the original program use what they leave in eax. The files that define one are built without optimisation (tools/configure.py). Written by tools/void_check.py --write.",
+ "about": "Functions the source defines as void whose callers in the original program use what they leave in eax. Each is between #pragma optimize(\"\", off) and on in the game's source (a PORT edit). Written by tools/void_check.py --write.",
  "files": {
   "text_00401000.cpp": [
    "StartRandomBlink",
@@ -41,6 +41,8 @@
    "SlgIsSeStopped"
   ],
   "text_00474EF0.cpp": [
+   "SlgIsCharacterHpAtPercent",
+   "SlgIsSideUnitTypeHpAtPercent",
    "SlgEvalCondition"
   ],
   "text_0047EB00.cpp": [

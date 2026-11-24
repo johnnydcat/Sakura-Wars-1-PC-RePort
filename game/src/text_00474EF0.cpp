@@ -1643,12 +1643,14 @@ done:
 }
 
 /* Tests the character's actor's hp (SlgIsHpAtPercent; the result is dropped, as the game's). */
+#pragma optimize("", off)   /* PORT: yyparse calls it through g_conditionKeywords and uses what it leaves in eax (tools/void_check.py) */
 void SlgIsCharacterHpAtPercent(int character, int percent)
 {
   int SlgIsHpAtPercent(SlgActor*, int);
   SlgActor* actor = SlgGetSideCharacterActor(0, character);
   SlgIsHpAtPercent(actor, percent);
 }
+#pragma optimize("", on)
 
 /* Whether the actor's hp is at percent of its maximum or less (1 when there is no actor). */
 int SlgIsHpAtPercent(SlgActor* actor, int percent)
@@ -1659,6 +1661,7 @@ int SlgIsHpAtPercent(SlgActor* actor, int percent)
 }
 
 /* The same for the actor of the side and unit type (the result is dropped, as the game's). */
+#pragma optimize("", off)   /* PORT: yyparse calls it through g_conditionKeywords and uses what it leaves in eax (tools/void_check.py) */
 void SlgIsSideUnitTypeHpAtPercent(unsigned int side, unsigned int unitType, unsigned int percent)
 {
   SlgActor* SlgGetSideUnitTypeActor(int, int);
@@ -1666,6 +1669,7 @@ void SlgIsSideUnitTypeHpAtPercent(unsigned int side, unsigned int unitType, unsi
   SlgActor* actor = SlgGetSideUnitTypeActor(side, unitType);
   SlgIsHpAtPercent(actor, percent);
 }
+#pragma optimize("", on)
 
 /* The first actor of the side and unit type (0 when none). */
 SlgActor* SlgGetSideUnitTypeActor(int side, int unitType)
