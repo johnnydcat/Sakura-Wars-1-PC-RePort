@@ -51,10 +51,32 @@ ninja
 `--orig` is your copy of the original program: the unprotected `ADVcore.exe`, 1,388,544 bytes, SHA-256
 `2a5c088e...dddd1d9` (the same file the decompilation builds against). The result is `build/bin/ADVcore.exe`.
 
+## Installing
+
+`tools/install.py` sets a game folder up from your own copy, without the DVD's installer (which wants an old
+Windows) and without the registry:
+
+```
+python tools/install.py D:\ C:\Games\Sakura1 --xdelta PATH\TO\patch.xdelta
+python tools/install.py "C:\Program Files (x86)\SEGA\Sakura" C:\Games\Sakura1
+```
+
+The source is the DVD (its drive, or a copy of its files) or a folder the game is already installed in; the script
+tells which. From the DVD it reads the data out of the InstallShield cabinets (`tools/iscab.py`; every file's
+checksum is checked); from an installation it copies the data and your saves. Files already there are left alone, so
+it can be run again.
+
+The DVD's `ADVcore.exe` (2,772,488 bytes) is copy-protected and is not the program this port is built from. Given
+that one, the script needs an xdelta3 patch of yours that turns it into the unprotected program (`--xdelta`;
+`tools/vcdiff.py` applies it, no xdelta3 needed), and checks that the result is the right one. An installation
+that already has the unprotected program needs no patch. Either way the folder gets `ADVcore.original.exe`, which
+is what `tools/configure.py --orig` wants, and, once the port is built, the port as `ADVcore.exe`: so install,
+build, and run the script once more (or copy `build/bin/ADVcore.exe` there yourself).
+
 ## Running
 
 Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO`, `MOVIE`
-and `SAVE`), or point it at that folder:
+and `SAVE`; `tools/install.py` does it), or point it at that folder:
 
 ```
 ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-background] [-log]
@@ -147,12 +169,13 @@ objects before the link:
   started at once and the battle hung. `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked
   `#pragma optimize("", off)` in the game's source. With that, `tools/sweep.py` gives the same result for both
   builds: every script and battle starts and runs, but `0107` (the game's own missing-file message, a script
-  started without its story). Not reviewed: 39 places the compiler says a variable may be used unset
-  (`/W4`, C4701 and C4703); they are the original's too, and whatever they read differs in any rebuild.
+  started without its story). The 39 places the compiler says a variable may be used unset (C4701 and C4703)
+  are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
+  could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
 - **Game pads**: none yet (the original took the first DirectInput joystick).
 - **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
   and GDI text still do.
-- **Installing from the original discs**, and an English translation.
+- **An English translation.**
 
 ## Layout
 
@@ -162,7 +185,7 @@ objects before the link:
   classes), and the ones that put the port's functions in place of Windows'.
 - `config/symbols.json`: the decompilation's name for each address.
 - `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
-  `gamerun.py`), and `sync_decomp.py`.
+  `gamerun.py`), `sync_decomp.py`, and the installer (`install.py`, with `iscab.py` and `vcdiff.py`).
 - `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
 
 ## License
