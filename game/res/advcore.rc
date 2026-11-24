@@ -1,0 +1,72 @@
+// The program's resources but its icon: the menu (101) and the version information (1), Japanese (1041). Saved in
+// Shift-JIS (code page 932). The icon (125, and its image 1) is the game's artwork: scripts/link.py writes it to the
+// build folder from your copy (advcore.ico) and Visual C++ 6's RC.EXE compiles this file with it
+// (docs/postlink.md, "Resources").
+
+#include <windows.h>
+
+LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
+#pragma code_page(932)
+
+101 MENU DISCARDABLE
+BEGIN
+    POPUP "ファイル(&F)"
+    BEGIN
+        POPUP "ロード(&L)"
+        BEGIN
+            MENUITEM "ファイル１",                  40006
+            MENUITEM "ファイル２",                  40007
+            MENUITEM "ファイル３",                  40008
+            MENUITEM "ファイル４",                  40015
+            MENUITEM "ファイル５",                  40016
+            MENUITEM "ファイル６",                  40017
+            MENUITEM "ファイル７",                  40021
+            MENUITEM "ファイル８",                  40022
+            MENUITEM "ファイル９",                  40023
+        END
+        POPUP "セーブ(&S)"
+        BEGIN
+            MENUITEM "ファイル１",                  40009
+            MENUITEM "ファイル２",                  40010
+            MENUITEM "ファイル３",                  40011
+            MENUITEM "ファイル４",                  40018
+            MENUITEM "ファイル５",                  40019
+            MENUITEM "ファイル６",                  40020
+            MENUITEM "ファイル７",                  40024
+            MENUITEM "ファイル８",                  40025
+            MENUITEM "ファイル９",                  40026
+        END
+    END
+    MENUITEM "終了(&Q)",                    40002
+END
+
+125 ICON DISCARDABLE "advcore.ico"
+
+1 VERSIONINFO
+ FILEVERSION 1,0,2,9
+ PRODUCTVERSION 1,0,2,9
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104b0"
+        BEGIN
+            VALUE "CompanyName", "SEGA\0"
+            VALUE "FileDescription", "サクラ大戦ＰＣ\0"
+            VALUE "FileVersion", "1, 0, 2, 9\0"
+            VALUE "InternalName", "ＳａｋｕｒａＷａｒｓ\0"
+            VALUE "LegalCopyright", "Copyright (C) 1999\0"
+            VALUE "OriginalFilename", "ADVcore.exe\0"
+            VALUE "ProductName", "サクラ大戦PC\0"
+            VALUE "ProductVersion", "1, 0, 2, 9\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x411, 1200
+    END
+END
