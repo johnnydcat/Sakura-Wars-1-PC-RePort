@@ -1,0 +1,7 @@
+bin/
+build/
+orig/
+build.ninja
+.ninja_*
+__pycache__/
+*.pyc

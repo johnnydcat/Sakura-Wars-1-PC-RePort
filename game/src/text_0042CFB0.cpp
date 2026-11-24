@@ -94,6 +94,18 @@ void func_0042D110(void) {
 void InitSystem() {
     int LoadSoundEffects(...), LoadKeyConfig(...); void StartGame();
     LoadSystemData();
+    /* PORT: with -unlock, everything the game opens up as it is played is open, and saved so (save\\system.dat):
+       an ending seen with each heroine (the title's "long day at the theatre", the endings' movies), every
+       minigame played, every entry of the extras' galleries. */
+    if (Port_UnlockEnabled()) {
+        int SaveSystemData();
+        SystemData* sys = GetSystemData();
+        sys->endingsSeen |= 0xBF;
+        sys->minigamesSeen = 0xFF;
+        if (!sys->lastEnding) sys->lastEnding = 1;
+        sys->field_54 |= 0x0FE0007E;
+        SaveSystemData();
+    }
     GetSystemData()->nextMode = 1;
     GetSystemData()->nextMode = 0;
     GetSystemData()->cesaMode = 0; GetSystemData()->skipSlg = 0;

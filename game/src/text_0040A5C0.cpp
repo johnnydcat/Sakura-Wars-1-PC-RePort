@@ -90,6 +90,11 @@ SprBuffer::SprBuffer(int plane_,IDirectDrawSurface* surface_) {plane=plane_;surf
 
 /* Adds the entry at the end of its priority's list. */
 void SprBuffer::AddEntry(int id,int priority) {
+ /* PORT: a buffer has 2,048 priorities, and the game sometimes asks for one past the last (a battle's sprite at
+    depth 512 or more: Sumire's special puts its background at her depth + 10). The original then took whatever
+    lay after the buffer in the heap for a list's end, and got away with it; here such a sprite goes in the last
+    list (the first for one below 0). */
+ if((unsigned)priority>2047){int DebugTrace2(...);DebugTrace2("SprBuffer::AddEntry: priority %d is out of range (entry %d)\n",priority,id);priority=priority<0?0:2047;}
  SprBufNode* n=new SprBufNode;
  n->id=id;
  SprBufNode* t=ends[2048+priority]->prev;

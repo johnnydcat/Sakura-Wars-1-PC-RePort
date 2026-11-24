@@ -90,6 +90,9 @@ void RunFrame(int hwnd) {
  if(!CheckFrameTick())return;
  if(!IsAppActive())return;
  ReadInput();
+ /* PORT: the debug menu, which the released program never opens (nothing in it calls DebugMenuUpdate), runs
+    when the port is started with -debug: Tab (or the number pad's /) opens and closes it. */
+ if(Port_DebugEnabled()){void DebugMenuUpdate();DebugMenuUpdate();}
  if(!DebugMenuIsOpen())RunTasks();
  SoundUpdate(GetGameTime());
  if(!func_00415480())RunPlaylist(GetGameTime());
@@ -117,7 +120,10 @@ void RunFrame(int hwnd) {
  if(IsQuitRequested()) {ShutdownGame(hwnd);((int (__stdcall *)(int,unsigned,int,int))PostMessageA)(hwnd,16,0,0);}
 }
 
-int InitGame(int hwnd) { CheckInstalled(); if(!InitDisplay(hwnd)) { ShutdownGame(hwnd); ((int (__stdcall*)(int,unsigned,int,int))PostMessageA)(hwnd,16,0,0); return 0; } DebugMenuDisable(); SoundInit(hwnd);InitInput();FileScanDrives();SeedRandom();InitSystem();return 1; }
+int InitGame(int hwnd) { CheckInstalled(); if(!InitDisplay(hwnd)) { ShutdownGame(hwnd); ((int (__stdcall*)(int,unsigned,int,int))PostMessageA)(hwnd,16,0,0); return 0; } DebugMenuDisable();
+ /* PORT: with -debug, the debug menu's pages are built (the released program never calls DebugMenuBuildPages) */
+ if(Port_DebugEnabled()){void DebugMenuBuildPages();DebugMenuBuildPages();}
+ SoundInit(hwnd);InitInput();FileScanDrives();SeedRandom();InitSystem();return 1; }
 
 void SetAppActive(int);
 void ShutdownGame(){int ReleaseDisplay(...);int SoundShutdown(...);SetAppActive(0);ReleaseDisplay();SoundShutdown();}

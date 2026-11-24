@@ -1,0 +1,31 @@
+/* Included ahead of every game source file (/FI): what the port changes for all of them at once.
+   Keep it small: the game's files are the decompilation's, compiled as they are. (The Windows functions the port
+   answers itself are named in port_win.h, which compat/windows.h brings in wherever <windows.h> is included.) */
+#ifndef PORT_PRE_H
+#define PORT_PRE_H
+
+/* Visual C++ 6's swprintf took no buffer size; today's does unless this is set. */
+#define _CRT_NON_CONFORMING_SWPRINTFS 1
+
+/* whether the port was started with -debug (port/main.cpp) */
+#ifdef __cplusplus
+extern "C"
+#endif
+int Port_DebugEnabled(void);
+/* whether it was started with -unlock */
+#ifdef __cplusplus
+extern "C"
+#endif
+int Port_UnlockEnabled(void);
+
+/* the game's debug output, which the released program compiled to nothing (port/debug.cpp) */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Port_DebugOutput(const char* format, int a, int b, int c, int d);
+void Port_DebugWindowOutput(const char* window, int x, int y, const char* format, int a, int b, int c, int d);
+#ifdef __cplusplus
+}
+#endif
+
+#endif

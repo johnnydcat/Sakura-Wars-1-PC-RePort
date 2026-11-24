@@ -1,0 +1,152 @@
+# Sakura Wars (PC) port
+
+A port of the Windows release of *Sakura Wars* (`ADVcore.exe`, the 2006 re-release) to current systems, built from
+its decompilation, [sakura-wars-1-pc-decomp](../sakura-wars-1-pc-decomp). The original needs a locale emulator
+(its text is Shift-JIS) and a DirectDraw wrapper such as DxWnd (it asks for an exclusive 640x480 16-bit screen).
+This build needs neither.
+
+**Status: early, and it runs.** Built with Visual Studio 2019, it starts, plays its movies, shows the title screen
+and takes input, in a resizable window, on a system that isn't Japanese. It has not been played through; see
+[What isn't done](#what-isnt-done).
+
+## No proprietary files
+
+This repository holds no file of SEGA's: not the game's program, data, artwork or icon. `game/` is the
+decompilation's source (C++ written for that project). You need your own copy of the game to build (the icon is
+taken from your `ADVcore.exe`) and to play (its data folders).
+
+## What the port changes
+
+The game's source in `game/` is the decompilation's, compiled as it is. Everything else is around it:
+
+| | Original | Port |
+|---|---|---|
+| Compiler | Visual C++ 6.0 | Visual Studio 2017 or newer (x86), static runtime: no redistributable needed |
+| Display | DirectDraw, exclusive full screen, 640x480, 16 bits | `port/ddraw.cpp`: the DirectDraw the game uses, in software, shown in an ordinary window of any size; Alt+Enter for a borderless full screen |
+| Text | Shift-JIS strings through the system's code page | `port/win.cpp`: converted from code page 932 explicitly, so it reads right on any system |
+| Input | DirectInput 7, reading keys even when another program has the focus | `port/dinput.cpp`: from the game window's own messages |
+| Movies | DirectShow (MPEG-1), with a renderer built on the DirectShow base classes | `port/movie.cpp`: [pl_mpeg](https://github.com/phoboslab/pl_mpeg) (MIT, in `third_party/`) |
+| Install | A registry key under `HKEY_LOCAL_MACHINE`, or it won't start | None: it runs from the folder the game's data is in |
+| Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
+| Debug menu and trace | Compiled out of the release | Back, with `-debug` |
+
+Sound still goes through DirectSound and the Windows audio codecs, as in the original.
+
+The few changes made inside `game/` are marked `PORT:` (at present: an inline `operator delete` that a current
+compiler takes for the whole program's, the debug menu's hooks, and the two debug output functions the release had
+emptied).
+
+## Building
+
+You need Windows, Visual Studio 2017 or newer with the C++ x86 tools and a Windows SDK, Python 3.10+, and
+[ninja](https://ninja-build.org/) (`pip install ninja`).
+
+```
+python tools/configure.py --orig PATH\TO\ADVcore.exe
+ninja
+```
+
+`--orig` is your copy of the original program: the unprotected `ADVcore.exe`, 1,388,544 bytes, SHA-256
+`2a5c088e...dddd1d9` (the same file the decompilation builds against). The result is `build/bin/ADVcore.exe`.
+
+## Running
+
+Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO`, `MOVIE`
+and `SAVE`), or point it at that folder:
+
+```
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-background] [-log]
+```
+
+| Option | |
+|---|---|
+| `-dir FOLDER` | the game's folder; by default the folder the program is in |
+| `-scale N` | the window is N times 640x480; by default the largest whole number that fits the desktop |
+| `-fullscreen` | start full screen (Alt+Enter switches at any time) |
+| `-smooth` | smooth scaling rather than sharp pixels |
+| `-debug` | the game's debug menu (Tab, or the number pad's `/`, opens and closes it) and its trace |
+| `-unlock` | unlocks what the game opens up as it is played (the title menu's post-game mode with its minigames, the extras' galleries and movies) and saves that to `SAVE\system.dat`, so once is enough |
+| `-background` | the game keeps running while another window is active |
+| `-log` | writes the trace to `port.log` in the game's folder |
+
+### Keys the port adds
+
+| Key | |
+|---|---|
+| Alt+Enter | full screen and back |
+| F12 | saves a picture of the game's screen (640x480, exact) to `shots\shotNNNN.bmp` in the game's folder |
+| F11 | records the next 10 seconds (every other frame, 300 pictures, about 270 MB) to `shots\recNN_NNNN.bmp`; F11 again stops |
+
+### The debug menu
+
+The game's own, from its development: six pages (Shift + Left/Right changes the page, Up/Down the row, Left/Right
+the value, Enter runs the item). Among them: start any script or battle by number, the minigames, the endings, the
+options, map and attack tests, "defeat all enemies", movie and sound tests, and the lists of sprites and tasks.
+
+## Testing
+
+`tools/gamerun.py` runs the build under a debugger. On a crash it prints the exception and the call stack with
+names from the linker's map. It can take exact pictures of the game's screen and press keys or click, through
+messages only the game sees (nothing is typed into other programs, and the game needn't be in front):
+
+```
+python tools/gamerun.py --seconds 40 --key 6:tab --shot 8:out/menu.png -- -debug
+```
+
+By default it runs the game in `build/run`: make that a folder with the game's data in it (links to your game's
+`SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO` and `MOVIE` folders, and a `SAVE` folder of its own, so tests don't touch
+your saves).
+
+## How it links
+
+The decompilation names every function and global by its address in the original program (`func_0041B470`,
+`D_0066DDA4`, or a real name mapped to one in `config/symbols.json`), and its files declare each other's functions
+with whatever types suit them, so one function has several C++ names. `tools/canon.py` rewrites the compiled
+objects before the link:
+
+- every symbol that stands for a game address gets one name per address, so the objects link;
+- an address in the middle of another file's global becomes a symbol at that global plus the distance;
+- each global goes into a section named after its original address, and the gaps between them are filled with
+  padding, so the linker lays the game's data out exactly as the original program had it. Code that runs past
+  the end of one array into the next (a decompiled game has such code) finds what it found in the original.
+  `python tools/layout.py` checks this from the linker's map.
+- a function that returns a `bool`, a `char` or a `short` gets a stub that widens its result to 32 bits. The
+  game's callers read the whole register (`IsCrossFadeDone() == 1`), which Visual C++ 6 happened to fill and a
+  current compiler doesn't: without the stubs fades ended at once and battles' opening events never ran
+  (`port/narrow.cpp`).
+
+## Keeping up with the decompilation
+
+`python tools/sync_decomp.py PATH\TO\sakura-wars-1-pc-decomp` copies the decompilation's current source into
+`game/` and merges it with the port's `PORT:` changes (a three-way merge against the revision in
+`game/DECOMP_REVISION`), and rewrites `config/symbols.json`.
+
+## What isn't done
+
+- **Not played through.** Seen running so far: the opening credits and movie, the title screen and its menu, the
+  first chapter's title card and first scene, and the debug menu. Also tried: saving, loading a save into the first battle (its
+  opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
+- **Built without optimisation** (`--opt od`). The decompiled code leans on things an optimiser may not keep (a
+  function declared `void` whose caller reads a result, for one). `--opt o1` and `o2` exist to try.
+- **Layout**: 72 initialised globals of three files (and the startup list) aren't yet at their original distance
+  (`tools/layout.py` lists them).
+- **Game pads**: none yet (the original took the first DirectInput joystick).
+- **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
+  and GDI text still do.
+- **Installing from the original discs**, and an English translation.
+
+## Layout
+
+- `game/`: the decompilation's source (`src/`, `include/`, `res/`) and the revision it is from.
+- `port/`: the port's own code.
+- `compat/`: headers that stand in for ones a current compiler lacks (the old iostream, the DirectShow base
+  classes), and the ones that put the port's functions in place of Windows'.
+- `config/symbols.json`: the decompilation's name for each address.
+- `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
+  `gamerun.py`), and `sync_decomp.py`.
+- `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
+
+## License
+
+The port's own code is to be licensed by its author. `game/` is the decompilation's (MIT). pl_mpeg is MIT. The
+game itself is SEGA's and is not part of this repository.

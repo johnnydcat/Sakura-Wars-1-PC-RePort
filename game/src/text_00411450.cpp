@@ -17,7 +17,9 @@ struct C_00416940 { void MoviePause(); void MoviePlay(); };
 /* text_00415AD0's MovieObject (its members as there; the renderer's type isn't needed here) */
 struct MovieObject { int state; int eventHandle; double duration; IGraphBuilder* graph; IMediaControl* control;
     IMediaPosition* position; void* renderer; void MovieClose(); void MovieDestroy(); MovieObject* func_00416510(void*,int,int); MovieObject(void*,int,int); MovieObject(int*,int,int); void MovieSetRect(RECT); void MovieSetCrop(RECT); int MovieOpen(int,int,int,void*); int MovieOpen(int,int,int,int,void*); void MoviePlay(); ~MovieObject() { MovieDestroy(); } };
-__inline void operator delete(void* p) { ::operator delete((void*)((int)p)); }
+/* PORT: the file's own `__inline void operator delete(void* p) { ::operator delete((void*)((int)p)); }` is left out.
+   It only called the runtime's; a current compiler takes it for the whole program's operator delete, which then
+   calls itself for ever. */
 int GetSurface(int);
 int __stdcall GetDirectDraw(int);
 int GetDirectDraw();

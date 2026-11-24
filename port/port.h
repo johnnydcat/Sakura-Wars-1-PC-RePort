@@ -1,0 +1,41 @@
+/* What the port's own files share. */
+#ifndef PORT_H
+#define PORT_H
+#include <windows.h>
+
+#define GAME_WIDTH 640
+#define GAME_HEIGHT 480
+
+/* options (port/main.cpp reads them from the command line) */
+struct PortOptions {
+    int scale;        /* the window's size in game screens; 0: the largest whole number that fits the desktop */
+    int fullscreen;   /* start in the borderless full-screen window */
+    int smooth;       /* smooth scaling rather than sharp pixels */
+    int debug;        /* the game's debug menu (Tab opens it) */
+    int unlock;       /* everything the game unlocks as it is played is unlocked (and saved so) */
+    int background;   /* the game goes on when its window isn't the active one */
+};
+extern PortOptions g_port;
+
+/* the display (port/ddraw.cpp) */
+HWND PortWindow();
+void PortScreenToGame(POINT* point);      /* a point of the desktop -> the game's 640x480 screen (clamped) */
+void PortGameToScreen(POINT* point);
+void PortSetCursorHidden(bool hidden);
+void PortLog(const char* format, ...);    /* to port.log beside the program, when it was started with -log */
+
+/* input (port/dinput.cpp): keys by scan code (DirectInput's DIK_ numbers: the extended keys from 0x80), mouse
+   buttons 0..2; `test`: from a test's messages, kept apart from the user's */
+#define PORT_INPUT_MESSAGE L"SW1PortInput"   /* wParam 1: key, lParam scan | down << 16; 2: button, lParam n | down << 16;
+                                                3: the cursor, lParam x | y << 16 (the game's 640x480 screen);
+                                                4: writes the game's screen to port_shot.bmp in the game's folder */
+void PortKey(int scan, bool down, bool test);
+void PortMouseButton(int button, bool down, bool test);
+void PortInputFocusLost();
+void PortSetTestCursor(int x, int y);
+bool PortTestCursor(POINT* at);
+
+/* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
+const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);
+
+#endif

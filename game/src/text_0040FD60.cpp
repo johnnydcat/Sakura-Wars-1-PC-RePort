@@ -66,8 +66,9 @@ void DebugOutput3(int a0, int a1, int a2, int a3) {
     DebugOutput(a0, a1, a2, a3, 0);
 }
 
-void DebugOutput(void) {
-}
+/* PORT: the released program's DebugOutput is empty (`void DebugOutput(void) {}`); the port's prints the trace
+   (port/debug.cpp). */
+void DebugOutput(const char* format,int a,int b,int c,int d) { Port_DebugOutput(format,a,b,c,d); }
 
 /* (unclear: nothing calls it) surface 10 moved up y rows, the rows freed at its bottom cleared */
 void func_0040FE90(int y) {
@@ -166,5 +167,6 @@ void DebugWindowOutput3(int a0, int a1, int a2, int a3, int a4, int a5, int a6) 
 }
 
 #pragma optimize("", on)
-void DebugWindowOutput(void) {
-}
+/* PORT: the released program's DebugWindowOutput is empty too; the port's draws the debug menu's lines
+   (port/debug.cpp). */
+void DebugWindowOutput(const char* window,int x,int y,const char* format,int a,int b,int c,int d) { Port_DebugWindowOutput(window,x,y,format,a,b,c,d); }

@@ -1,0 +1,10 @@
+{
+  "about": "Names the port adds to (or puts right in) the decompilation's map of names to addresses. tools/sync_decomp.py lays them over functions.json's when it writes symbols.json. Each entry says why.",
+  "names": {
+    "D_00AFDF5C": "g_sumireBackShown"
+  },
+  "why": {
+    "D_00AFDF5C": "the source has the four background sprites of Sumire's special as one array, g_sumireBackShown[4]; the decompilation's map still names its four words g_sumireBackShown0..3, so the array had no address and was laid out away from D_00AFDF6C, which its loops end at"
+  },
+  "drop": ["D_00AFDF60", "D_00AFDF64", "D_00AFDF68"]
+}

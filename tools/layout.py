@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Check that the game's data is laid out in the built program as in the original.
+
+    python tools/layout.py [build/ADVcore.map]
+
+Every one of the game's globals is `_D_<its address in the original>` in the linker's map. In each of the three
+groups tools/canon.py lays out (constants, initialised data, zero data) the difference between a global's address
+here and in the original should be one number for all of them. Lists where it isn't. Standard library only.
+"""
+import re
+import sys
+from pathlib import Path
+
+DATA_END, RDATA_END = 0x552000, 0x529000   # the original's sections: .rdata to 0x529000, then .data, zero from 0x552000
+
+
+def main() -> int:
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else "build/ADVcore.map")
+    rows = []
+    for line in path.read_text(encoding="mbcs", errors="replace").splitlines():
+        if m := re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+_D_([0-9A-F]{8})\s+([0-9a-f]{8})\s", line):
+            rows.append((int(m.group(1), 16), int(m.group(2), 16)))
+    rows.sort()
+    groups = {"constants": [], "initialised data": [], "zero data": []}
+    for orig, new in rows:
+        name = "constants" if orig < RDATA_END else "initialised data" if orig < DATA_END else "zero data"
+        groups[name].append((orig, new))
+    bad = 0
+    for name, items in groups.items():
+        deltas: dict[int, list] = {}
+        for orig, new in items:
+            deltas.setdefault(new - orig, []).append(orig)
+        if not deltas:
+            continue
+        main_delta = max(deltas, key=lambda d: len(deltas[d]))
+        off = sorted(a for d, group in deltas.items() if d != main_delta for a in group)
+        bad += len(off)
+        print(f"{name}: {len(items)} globals, {len(items) - len(off)} at the original address {main_delta:+#x}"
+              + (f"; {len(off)} elsewhere: " + " ".join(f"D_{a:08X}" for a in off[:12]) + (" ..." if len(off) > 12 else "")
+                 if off else ""))
+    print("layout: the original's" if not bad else f"layout: {bad} globals are not where the original has them")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
