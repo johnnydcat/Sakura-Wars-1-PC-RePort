@@ -140,8 +140,8 @@ objects before the link:
 - **Not played through.** Seen running so far: the opening credits and movie, the title screen and its menu, the
   first chapter's title card and first scene, and the debug menu. Also tried: saving, loading a save into the first battle (its
   opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
-- **Built optimised (`--opt o2`, the default), played in part**: minigames, scenes, movies, and the first battle
-  from a save through to the next scene. `--opt od` builds without optimisation. The decompiled code leans on things an optimiser doesn't keep: 30 functions are written `void` though
+- **Built optimised (`--opt o2`, the default), played in part**: minigames, scenes, movies, the theatre, and battles (the first
+  from a save through to the next scene, battle 9, two boss phases). `--opt od` builds without optimisation. The decompiled code leans on things an optimiser doesn't keep: 30 functions are written `void` though
   their callers read what they leave in eax (one such call dropped, and an animation loop never ended).
   Two of them are battle conditions called through a table (boss health): unmarked, a battle's win event
   started at once and the battle hung. `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked

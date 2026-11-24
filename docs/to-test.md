@@ -21,7 +21,7 @@ once it has been played and looked right.
   movies' sound in step with the picture.
 - The optimised build (`--opt o2`, the default since 2026-11-24). Played by hand that day and right: minigames,
   scenes, the choices with a timer, movies, battle 4's start, and the first battle from a save to the scene after it.
-  Not yet: the later battles' boss phases, the theatre. Battle 20 (`-stage 20`): its start reads the command menu
+  Also battle 9 (won by destroying the spawners), two battles' boss phases, and the theatre on foot (scene 0101 and the Long Day). Battle 20 (`-stage 20`): its start reads the command menu
   before it is set up, now skipped (`SlgCommWinInput`).
 - A battle started from the debug menu or `-stage` stops at its end with the game's FILE OPEN ERROR for
   `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Left as it is.
