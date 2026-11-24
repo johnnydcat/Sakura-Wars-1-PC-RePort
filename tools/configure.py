@@ -32,7 +32,7 @@ COMMON = ["/nologo", "/c", "/MT", "/Z7", "/Gy", "/Gw", "/EHsc", "/arch:IA32", "/
 GAME = ["/W0", "/permissive", "/Zc:forScope-", "/Zc:wchar_t-", "/Icompat", "/Igame/include", "/FIport_pre.h"]
 PORT = ["/W3", "/Iport"]
 OPT = {"od": ["/Od"], "o1": ["/O1", "/Ob0"], "o2": ["/O2", "/Ob0"]}
-LIBS = ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib", "dsound.lib", "dxguid.lib", "winmm.lib", "msacm32.lib", "strmiids.lib", "uuid.lib",
+LIBS = ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib", "dxguid.lib", "winmm.lib", "msacm32.lib", "strmiids.lib", "uuid.lib",
         "legacy_stdio_definitions.lib"]
 LINK = ["/nologo", "/SUBSYSTEM:WINDOWS", "/MACHINE:X86", "/OPT:NOREF", "/OPT:NOICF", "/INCREMENTAL:NO",
         "/SAFESEH:NO", "/DEBUG", "/BASE:0x400000", "/FIXED", "/DYNAMICBASE:NO", "/LARGEADDRESSAWARE:NO"]

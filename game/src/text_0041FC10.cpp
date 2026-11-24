@@ -151,6 +151,24 @@ void GeneralManeger(CGameTask* task)
                 sys->field_18 = 0;
                 sys->nextMode = 2;
             }
+            /* PORT: -scene and -stage start in a script or a battle (once): as the debug menu's jumps do, but from
+               here, where nothing else is running yet. */
+            if ((r = Port_StartScene()) >= 0) {
+                GetGameState()->scene = (unsigned short)r;
+                GetGameState()->aborted = 1;   /* (the script itself, not the one after it: DecodeMacro) */
+                state->mode = GM_ADV_INIT;
+                return;
+            }
+            if ((r = Port_StartStage()) >= 0) {
+                sys->part = PART_SLG;
+                sys->nextMode = 5;
+                sys->field_10 = 0;
+                sys->gameOver = 0;
+                sys->slgStage = r;
+                SlgStartStage(task);
+                state->mode = GM_SLG_WAIT;
+                return;
+            }
             next = GetStartMode();
             state->mode = next;
             return;

@@ -13,6 +13,9 @@ struct PortOptions {
     int smooth;       /* smooth scaling rather than sharp pixels */
     int debug;        /* the game's debug menu (Tab opens it) */
     int unlock;       /* everything the game unlocks as it is played is unlocked (and saved so) */
+    int mute;         /* every sound at no volume */
+    int scene;        /* -1, or the script (chapter << 8 | part) to start in */
+    int stage;        /* -1, or the battle to start in */
     int background;   /* the game goes on when its window isn't the active one */
 };
 extern PortOptions g_port;

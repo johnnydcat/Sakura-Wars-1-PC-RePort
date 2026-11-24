@@ -1,6 +1,7 @@
 /* Where the program starts: the port's options, the folder the game runs in, then the game's own WinMain.
 
-       ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-background] [-log]
+       ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-mute]
+                   [-background] [-log]
 
    -dir         the game's folder (the one with SAKURA1, SAKURA2, SAKURA3, MACRO, MOVIE and SAVE); by default the
                 folder this program is in
@@ -10,6 +11,9 @@
    -debug       the game's debug menu: Tab (or the number pad's /) opens and closes it
    -unlock      opens what the game unlocks as it is played (the title's "long day at the theatre" with its
                 minigames, the extras), and saves that in SAVE\\system.dat: once is enough
+   -scene CCPP  starts in a script: chapter CC, part PP, as the files of MACRO are named (-scene 0102)
+   -stage N     starts in battle N (0 to 26)
+   -mute        no sound
    -background  the game goes on while another window is the active one (for tests)
    -log         writes port.log in the game's folder */
 #include <windows.h>
@@ -19,10 +23,13 @@
 #include <wchar.h>
 #include "port.h"
 
-PortOptions g_port;
+PortOptions g_port = { 0, 0, 0, 0, 0, 0, -1, -1, 0 };
 
 extern "C" int Port_DebugEnabled(void) { return g_port.debug; }
 extern "C" int Port_UnlockEnabled(void) { return g_port.unlock; }
+/* the scene or the battle to start in, once (-1: none) */
+extern "C" int Port_StartScene(void) { int scene = g_port.scene; g_port.scene = -1; return scene; }
+extern "C" int Port_StartStage(void) { int stage = g_port.stage; g_port.stage = -1; return stage; }
 
 /* the game's WinMain (0x43FC00) */
 extern "C" int __stdcall func_0043FC00(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, int show);
@@ -42,6 +49,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-debug")) g_port.debug = 1;
         else if (!wcscmp(args[i], L"-background")) g_port.background = 1;
         else if (!wcscmp(args[i], L"-unlock")) g_port.unlock = 1;
+        else if (!wcscmp(args[i], L"-mute")) g_port.mute = 1;
+        else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
+        else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
     }
     if (!SetCurrentDirectoryW(folder)) {
         MessageBoxW(0, folder, L"Sakura Wars: no such folder", MB_ICONERROR);
@@ -51,6 +61,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
     timeBeginPeriod(1);     /* Sleep(1) and the game's clock in milliseconds */
     PortLog("started in %ls\n", folder);
     char none[1] = "";
+    if (g_port.background) show = SW_SHOWNOACTIVATE;   /* (a test's window doesn't take the keyboard) */
     int result = func_0043FC00(instance, previous, none, show);
     timeEndPeriod(1);
     return result;

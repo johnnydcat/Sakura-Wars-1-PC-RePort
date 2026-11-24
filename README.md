@@ -55,7 +55,7 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-mute] [-background] [-log]
 ```
 
 | Option | |
@@ -66,6 +66,9 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-smooth` | smooth scaling rather than sharp pixels |
 | `-debug` | the game's debug menu (Tab, or the number pad's `/`, opens and closes it) and its trace |
 | `-unlock` | unlocks what the game opens up as it is played (the title menu's post-game mode with its minigames, the extras' galleries and movies) and saves that to `SAVE\system.dat`, so once is enough |
+| `-scene CCPP` | starts in a script: chapter CC, part PP, as the files of `MACRO` are named (`-scene 0102`) |
+| `-stage N` | starts in battle N (0 to 26) |
+| `-mute` | no sound |
 | `-background` | the game keeps running while another window is active |
 | `-log` | writes the trace to `port.log` in the game's folder |
 
@@ -92,6 +95,10 @@ messages only the game sees (nothing is typed into other programs, and the game 
 ```
 python tools/gamerun.py --seconds 40 --key 6:tab --shot 8:out/menu.png -- -debug
 ```
+
+`tools/sweep.py` starts every script and every battle in turn (`-scene`, `-stage`), muted, clicking through their
+messages, and lists the ones that crash, put a message box up, end, or leave the screen black, with a picture of
+each (`build/sweep`). `docs/to-test.md` lists what still needs playing by hand.
 
 By default it runs the game in `build/run`: make that a folder with the game's data in it (links to your game's
 `SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO` and `MOVIE` folders, and a `SAVE` folder of its own, so tests don't touch

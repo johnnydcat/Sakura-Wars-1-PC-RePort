@@ -139,6 +139,31 @@ def windows_of(pid: int) -> list[int]:
     return found
 
 
+def message_boxes(pid: int) -> list[str]:
+    """The texts of the message boxes the game has up (a box stops the game until it is answered)."""
+    out = []
+    for window in windows_of(pid):
+        name = ctypes.create_unicode_buffer(64)
+        u32.GetClassNameW(window, name, 64)
+        if name.value != "#32770":
+            continue
+        parts = []
+        title = ctypes.create_unicode_buffer(256)
+        u32.GetWindowTextW(window, title, 256)
+        parts.append(title.value)
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def each(child, _):
+            text = ctypes.create_unicode_buffer(512)
+            u32.GetWindowTextW(child, text, 512)
+            if text.value and text.value not in ("OK",):
+                parts.append(text.value.replace("\n", " / "))
+            return True
+        u32.EnumChildWindows(window, each, 0)
+        out.append(" | ".join(parts))
+    return out
+
+
 def bmp_to_png(source: Path, to: Path) -> str:
     """The port's picture of the game's screen (a 24-bit .bmp) as a PNG file."""
     data = source.read_bytes()
@@ -255,6 +280,8 @@ def main() -> int:
             print(f"[{now:5.1f}s] no picture: the game didn't answer ({pending.pop(0)[1]})", flush=True)
         if now > args.seconds and not closing and not pending:
             closing = True
+            for text in message_boxes(pid):
+                print(f"[{now:5.1f}s] MESSAGE BOX: {text}", flush=True)
             k32.TerminateProcess(process, 0)
         if not k32.WaitForDebugEvent(event, 50):
             continue

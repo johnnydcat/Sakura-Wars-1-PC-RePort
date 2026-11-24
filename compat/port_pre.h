@@ -17,6 +17,15 @@ int Port_DebugEnabled(void);
 extern "C"
 #endif
 int Port_UnlockEnabled(void);
+/* -scene and -stage: where to start, once; -1 none */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int Port_StartScene(void);
+int Port_StartStage(void);
+#ifdef __cplusplus
+}
+#endif
 
 /* the game's debug output, which the released program compiled to nothing (port/debug.cpp) */
 #ifdef __cplusplus

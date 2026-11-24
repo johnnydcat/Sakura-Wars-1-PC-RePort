@@ -526,6 +526,12 @@ void TakeWindow(HWND window)
     AdjustWindowRectEx(&r, style, FALSE, exStyle);
     int w = r.right - r.left, h = r.bottom - r.top;
     SetWindowLongW(window, GWL_STYLE, style | WS_VISIBLE);
+    if (g_port.background) {
+        /* a test's window: behind the others, not the active one; the game is told it is active all the same */
+        SetWindowPos(window, HWND_BOTTOM, work.left + max(0L, (work.right - work.left - w) / 2), work.top + max(0L, (work.bottom - work.top - h) / 2),
+                     w, h, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        PostMessageW(window, WM_ACTIVATEAPP, TRUE, 0);
+    } else
     SetWindowPos(window, 0, work.left + max(0L, (work.right - work.left - w) / 2), work.top + max(0L, (work.bottom - work.top - h) / 2),
                  w, h, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     if (g_port.fullscreen) SetFullscreen(true);

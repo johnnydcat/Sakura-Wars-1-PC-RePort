@@ -155,7 +155,7 @@ struct Player {
         desc.dwHeight = height;
         if (!rgb || ddraw->CreateSurface(&desc, &frame, 0) != DD_OK) return false;
         plm_set_video_decode_callback(movie, OnVideo, this);
-        if (plm_get_num_audio_streams(movie) > 0) {
+        if (plm_get_num_audio_streams(movie) > 0 && !g_port.mute) {
             WAVEFORMATEX format = { WAVE_FORMAT_PCM, 2, (DWORD)plm_get_samplerate(movie), 0, 4, 16, 0 };
             format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
             if (waveOutOpen(&sound, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR) {
