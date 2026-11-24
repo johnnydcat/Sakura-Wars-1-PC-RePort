@@ -1,4 +1,9 @@
-/* DirectSound: Windows' own, and with -mute a silent one.
+/* DirectSound: Windows' own, kept awake, and with -mute a silent one.
+
+   Kept awake: Windows now starts the sound device when the first buffer plays and stops it when nothing has played
+   for a while, and starting takes about half a second, during which Play doesn't return and the sound's beginning
+   is lost. The game times its animations by the clock, so one that starts with a sound (the title's logo) had
+   passed most of its frames by then. A second of silence, looping from the start, keeps the device running.
 
    The game's sound is still DirectSound. DirectSoundCreate here gets it from dsound.dll. With -mute every buffer
    the game makes is kept at no volume: the buffer the game gets is a stand-in that passes everything on but the
@@ -45,12 +50,44 @@ struct Buffer final : IDirectSoundBuffer {
 struct Sound final : IDirectSound {
     LONG refs = 1;
     IDirectSound* real;
+    IDirectSoundBuffer* awake = 0;
     explicit Sound(IDirectSound* real_) : real(real_) {}
+    void KeepAwake()
+    {
+        if (awake) return;
+        WAVEFORMATEX format = {};
+        format.wFormatTag = WAVE_FORMAT_PCM;
+        format.nChannels = 1;
+        format.nSamplesPerSec = 22050;
+        format.wBitsPerSample = 16;
+        format.nBlockAlign = 2;
+        format.nAvgBytesPerSec = 44100;
+        DSBUFFERDESC desc = {};
+        desc.dwSize = sizeof(desc);
+        desc.dwFlags = DSBCAPS_GLOBALFOCUS;
+        desc.dwBufferBytes = format.nAvgBytesPerSec;
+        desc.lpwfxFormat = &format;
+        if (real->CreateSoundBuffer(&desc, &awake, 0) != DS_OK) { awake = 0; return; }
+        void *p1, *p2;
+        DWORD n1, n2;
+        if (awake->Lock(0, desc.dwBufferBytes, &p1, &n1, &p2, &n2, 0) == DS_OK) {
+            memset(p1, 0, n1);
+            if (p2) memset(p2, 0, n2);
+            awake->Unlock(p1, n1, p2, n2);
+        }
+        awake->Play(0, 0, DSBPLAY_LOOPING);
+    }
     STDMETHODIMP QueryInterface(REFIID iid, void** out) override { return real->QueryInterface(iid, out); }
     STDMETHODIMP_(ULONG) AddRef() override { return ++refs; }
-    STDMETHODIMP_(ULONG) Release() override { LONG n = --refs; if (!n) { real->Release(); delete this; } return n; }
+    STDMETHODIMP_(ULONG) Release() override
+    {
+        LONG n = --refs;
+        if (!n) { if (awake) awake->Release(); real->Release(); delete this; }
+        return n;
+    }
     STDMETHODIMP CreateSoundBuffer(LPCDSBUFFERDESC desc, LPDIRECTSOUNDBUFFER* out, LPUNKNOWN outer) override
     {
+        if (!g_port.mute) return real->CreateSoundBuffer(desc, out, outer);
         DSBUFFERDESC silent = *desc;
         silent.dwFlags |= DSBCAPS_CTRLVOLUME;
         IDirectSoundBuffer* buffer = 0;
@@ -62,13 +99,19 @@ struct Sound final : IDirectSound {
     STDMETHODIMP GetCaps(LPDSCAPS caps) override { return real->GetCaps(caps); }
     STDMETHODIMP DuplicateSoundBuffer(LPDIRECTSOUNDBUFFER original, LPDIRECTSOUNDBUFFER* out) override
     {
+        if (!g_port.mute) return real->DuplicateSoundBuffer(original, out);
         IDirectSoundBuffer* buffer = 0;
         HRESULT result = real->DuplicateSoundBuffer(((Buffer*)original)->real, &buffer);
         if (result != DS_OK) { *out = 0; return result; }
         *out = new Buffer(buffer);
         return DS_OK;
     }
-    STDMETHODIMP SetCooperativeLevel(HWND window, DWORD level) override { return real->SetCooperativeLevel(window, level); }
+    STDMETHODIMP SetCooperativeLevel(HWND window, DWORD level) override
+    {
+        HRESULT result = real->SetCooperativeLevel(window, level);
+        if (result == DS_OK) KeepAwake();
+        return result;
+    }
     STDMETHODIMP Compact() override { return real->Compact(); }
     STDMETHODIMP GetSpeakerConfig(LPDWORD out) override { return real->GetSpeakerConfig(out); }
     STDMETHODIMP SetSpeakerConfig(DWORD value) override { return real->SetSpeakerConfig(value); }
@@ -90,6 +133,6 @@ extern "C" HRESULT WINAPI DirectSoundCreate(LPCGUID device, LPDIRECTSOUND* out, 
     IDirectSound* real = 0;
     HRESULT result = create(device, &real, outer);
     if (result != DS_OK) return result;
-    *out = g_port.mute ? new Sound(real) : real;
+    *out = new Sound(real);
     return DS_OK;
 }

@@ -30,7 +30,9 @@ The game's source in `game/` is the decompilation's, compiled as it is. Everythi
 | Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
 | Debug menu and trace | Compiled out of the release | Back, with `-debug` |
 
-Sound still goes through DirectSound and the Windows audio codecs, as in the original.
+Sound still goes through DirectSound and the Windows audio codecs, as in the original. The port keeps a silent
+buffer playing so that the sound device stays started: starting it takes Windows about half a second, in which the
+game stood still and a sound's beginning was lost.
 
 The few changes made inside `game/` are marked `PORT:` (at present: an inline `operator delete` that a current
 compiler takes for the whole program's, the debug menu's hooks, and the two debug output functions the release had

@@ -207,6 +207,8 @@ def main() -> int:
     parser.add_argument("--click", action="append", default=[])
     parser.add_argument("--peek", action="append", default=[], help="SECONDS:NAME[+OFFSET] prints 4 bytes of the game's global")
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--stack", action="append", default=[], help="SECONDS: prints the main thread's call stack then")
+    parser.add_argument("--times", action="store_true", help="the time before each line of the game's trace")
     parser.add_argument("rest", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     extra = args.rest[1:] if args.rest[:1] == ["--"] else args.rest
@@ -227,6 +229,8 @@ def main() -> int:
         t, _, at = item.partition(":")
         x, y = at.split(",")
         events += [(float(t), "move", (int(x), int(y))), (float(t) + 0.15, "down", 0), (float(t) + 0.3, "up", 0)]
+    for item in args.stack:
+        events.append((float(item), "stack", None))
     for item in args.peek:
         t, _, name = item.partition(":")
         events.append((float(t), "peek", name))
@@ -270,6 +274,14 @@ def main() -> int:
                 where = where + int(offset, 0) if where and offset else where
                 raw = read(process, where, 4) if where else None
                 print(f"[{now:5.1f}s] {value} = " + (str(struct.unpack('<i', raw)[0]) if raw and len(raw) == 4 else "?"), flush=True)
+            elif kind == "stack":   # what the game's main thread (the first) is doing now
+                thread = next(iter(threads.values()), None)
+                if thread:
+                    k32.SuspendThread(wintypes.HANDLE(thread))
+                    regs = context(thread)
+                    lines = backtrace(process, regs, symbols, limit=40) if regs else []
+                    k32.ResumeThread(wintypes.HANDLE(thread))
+                    print(f"[{now:6.2f}] stack: " + " < ".join(" ".join(line.split()[1:2]) or line.split()[0] for line in lines), flush=True)
             elif kind == "move":
                 post(pid, 3, *value)
             elif kind in ("down", "up"):
@@ -313,6 +325,8 @@ def main() -> int:
             text = read(process, address, length * (2 if unicode else 1)) or b""
             if not args.quiet:
                 said = text.decode("utf-16-le" if unicode else "cp932", "replace").rstrip("\0")
+                if args.times:
+                    said = "".join(f"[{now:6.2f}] {line}\n" for line in said.splitlines())
                 sys.stdout.write(said if said.endswith("\n") else said + "\n")
                 sys.stdout.flush()
         elif code == EXCEPTION:
