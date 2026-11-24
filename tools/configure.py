@@ -5,7 +5,8 @@
 
 Then `ninja` builds build/bin/ADVcore.exe. --orig is your copy of the original program (the unprotected
 ADVcore.exe, SHA-256 2a5c088e...): only its icon is taken from it. --opt is how hard the compiler optimises the
-game's code (od: not at all, the default: the decompiled code leans on things today's optimiser may not keep).
+game's code (o2 the default; od: not at all. The decompiled code leans on things today's optimiser doesn't keep:
+tools/void_check.py finds them, and they are marked in the game's source).
 Needs Visual Studio 2017 or newer with the C++ x86 tools and a Windows SDK, Python 3.10+ and ninja.
 Standard library only.
 """
@@ -68,7 +69,7 @@ def esc(path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--orig", required=True)
-    parser.add_argument("--opt", choices=sorted(OPT), default="od")
+    parser.add_argument("--opt", choices=sorted(OPT), default="o2")
     parser.add_argument("--vs")
     args = parser.parse_args()
     os.chdir(ROOT)
