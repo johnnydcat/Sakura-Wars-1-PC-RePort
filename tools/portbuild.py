@@ -7,7 +7,7 @@ repository's source and a compiler, and the program is built where it is install
 ADVcore.exe. What that takes:
 
 - the compiler: LLVM's clang-cl, lld-link and llvm-rc, and ninja. A package brings them (its `toolchain` folder,
-  or `toolchain.zip`, unpacked once); from a checkout they are looked for on the PATH.
+  or `toolchain.zip`, unpacked into the work folder once); from a checkout they are looked for on the PATH.
 - Microsoft's part: the headers and libraries of Visual C++'s runtime and of the Windows SDK, for x86. They are
   Microsoft's and are in no package: xwin (https://github.com/Jake-Shadle/xwin, which a package brings as well)
   downloads them from Microsoft's servers, about 350 MB, once the player has accepted Microsoft's licence for them
@@ -137,8 +137,9 @@ def has_xwin() -> bool:
 
 
 def toolchain(ui) -> tuple[Path | None, str | None]:
-    """The folder with the compiler's programs (None: they are on the PATH) and xwin; a package's archive is
-    unpacked first."""
+    """The folder with the compiler's programs (None: they are on the PATH) and xwin. A package's compiler is
+    unpacked into the work folder first, the AppImage's as well: where an AppImage is mounted changes from run to
+    run, and ninja would build again every file that read one of clang's headers from the old place."""
     source = bundled()
     if source is None:
         found = on_path()
@@ -147,17 +148,24 @@ def toolchain(ui) -> tuple[Path | None, str | None]:
             raise BuildError("there is no compiler here: " + ", ".join(missing) + " not installed (LLVM's clang, "
                              "lld and llvm, and ninja)")
         return None, found["xwin"]
-    if source.is_dir():
-        folder = source
-    else:
-        stat = source.stat()
-        stamp = f"{package().get('sw1port')} {stat.st_size}"
-        folder = work_dir() / ("toolchain-" + hashlib.sha256(stamp.encode()).hexdigest()[:10])
-        if not (folder / "unpacked").exists():
-            ui.phase("Unpacking the compiler")
-            room(BUILD_ROOM + (500 << 20))
-            shutil.rmtree(folder, ignore_errors=True)
-            folder.mkdir(parents=True)
+    info = package()
+    stamp = f"{info.get('sw1port')} {info.get('llvm')} {source.stat().st_size if source.is_file() else 'folder'}"
+    folder = work_dir() / ("toolchain-" + hashlib.sha256(stamp.encode()).hexdigest()[:10])
+    if not (folder / "unpacked").exists():
+        ui.phase("Unpacking the compiler")
+        room(BUILD_ROOM + (500 << 20))
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        if source.is_dir():
+            files = [path for path in source.rglob("*") if path.is_file()]
+            total, done = sum(path.stat().st_size for path in files), 0
+            for path in files:
+                out = folder / path.relative_to(source)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, out)
+                done += path.stat().st_size
+                ui.progress(done, total)
+        else:
             with zipfile.ZipFile(source) as archive:
                 members = archive.infolist()
                 total, done = sum(m.file_size for m in members), 0
@@ -165,15 +173,15 @@ def toolchain(ui) -> tuple[Path | None, str | None]:
                     archive.extract(member, folder)
                     done += member.file_size
                     ui.progress(done, total)
-            (folder / "unpacked").write_text(stamp, encoding="utf-8")
-            for old in work_dir().glob("toolchain-*"):   # (an older package's)
-                if old != folder:
-                    shutil.rmtree(old, ignore_errors=True)
+        (folder / "unpacked").write_text(stamp, encoding="utf-8")
+        for old in work_dir().glob("toolchain-*"):   # (an older package's)
+            if old != folder:
+                shutil.rmtree(old, ignore_errors=True)
     for tool in (*COMPILER, "xwin"):
         program = folder / "bin" / (tool + EXE)
         if not program.exists():
             raise BuildError(f"the package's compiler is incomplete: no {program}")
-        if not os.access(program, os.X_OK):   # (unpacked from the archive, which keeps no permissions)
+        if os.name != "nt":   # (unpacking keeps no permissions)
             program.chmod(0o755)
     return folder / "bin", str(folder / "bin" / ("xwin" + EXE))
 

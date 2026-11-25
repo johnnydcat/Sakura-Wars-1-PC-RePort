@@ -300,7 +300,7 @@ the player has accepted Microsoft's licence (see [The packages](#the-packages)).
 In the package, `tools/package_main.py` is what starts: the installer's windows, `tools/install.py`'s command
 line when there are arguments, and, in the Windows package, also the Python the build's steps run with (the
 package's one program, called as `PROGRAM SCRIPT.py ...`). `tools/portbuild.py` unpacks the compiler into the
-work folder (Windows; the AppImage runs it from where it is mounted), has xwin fetch Microsoft's files, copies
+work folder, has xwin fetch Microsoft's files, copies
 the source there and runs `tools/configure.py --toolchain clang` and ninja.
 
 `.gitlab-ci.yml` runs both scripts and, for a tag, uploads the two packages to the project's package registry
