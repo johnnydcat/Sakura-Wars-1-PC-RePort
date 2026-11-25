@@ -54,6 +54,7 @@ LAYOUT_CHECK(MenuStep, sizeof(MenuStep) == 0x10 && OFFSET_IS(MenuStep, step, 1))
 /* The main menu's rows, and the choices it ends with (OptionMainState's choice). */
 enum { OPTION_ROW_TOP, OPTION_ROW_SPEED, OPTION_ROW_VOICE, OPTION_ROW_CONFIG, OPTION_ROW_ITEMS };
 enum { OPTION_LOAD = 1, OPTION_EXIT = 2, OPTION_QUIT = 3, OPTION_KEYS = 4, OPTION_PAD = 5, OPTION_ITEMS = 6 };
+enum { OPTION_PORT = 7 };   /* PORT: the port's settings (port/menu.cpp), on the items' row */
 
 /* The main menu's state (OptionMenu's task->data2). */
 struct OptionMainState {

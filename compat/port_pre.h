@@ -38,4 +38,18 @@ void Port_DebugWindowOutput(const char* window, int x, int y, const char* format
 }
 #endif
 
+/* the port's settings in the game's option menu (port/menu.cpp; game/src/text_00437650.cpp calls them) */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Port_OptionMainArt(int surface);            /* the main menu's picture is on that surface: adds the settings' box */
+void Port_OptionDrawMain(int window, unsigned flags, int selected, char* items, int itemsX, int itemsY);
+int Port_OptionItemsRow(unsigned flags, unsigned char* column, unsigned char* choice, int* dirty);
+int Port_OptionHit(int x, int y);                /* whether the mouse is on the settings' box */
+void Port_OptionOpenPage(void* owner, int sprites);   /* starts the settings' page, a task of owner's */
+int Port_OptionPageClosed(void);
+#ifdef __cplusplus
+}
+#endif
+
 #endif

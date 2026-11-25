@@ -1,26 +1,62 @@
-/* DirectSound: Windows' own, kept awake, and with -mute a silent one.
+/* DirectSound: Windows' own, kept awake, and with a volume over all of it (the `volume` setting; -mute: none).
 
    Kept awake: Windows now starts the sound device when the first buffer plays and stops it when nothing has played
    for a while, and starting takes about half a second, during which Play doesn't return and the sound's beginning
    is lost. The game times its animations by the clock, so one that starts with a sound (the title's logo) had
    passed most of its frames by then. A second of silence, looping from the start, keeps the device running.
 
-   The game's sound is still DirectSound. DirectSoundCreate here gets it from dsound.dll. With -mute every buffer
-   the game makes is kept at no volume: the buffer the game gets is a stand-in that passes everything on but the
-   volume, which it only remembers (so the game's own volume fades read back what they set). The game plays,
-   streams and times its sounds as ever, and nothing is heard: for tests. */
+   The game's sound is still DirectSound. DirectSoundCreate here gets it from dsound.dll. The buffer the game gets
+   is a stand-in that passes everything on but the volume: the game's volume for it is remembered (so the game's
+   own volume fades read back what they set), and what the real buffer is given is that with the port's volume
+   taken off it. The stand-ins are in a list, so a change of the setting is heard at once. With -mute, or the
+   setting at 0, every buffer is kept at no volume: the game plays, streams and times its sounds as ever, and
+   nothing is heard (the tests run so). */
 #include <windows.h>
 #include <mmsystem.h>
 #include <dsound.h>
+#include <math.h>
 #include "port.h"
 
+int PortVolume() { return g_port.mute ? 0 : min(max(g_port.volume, 0), 100); }
+
 namespace {
+
+struct Buffer;
+Buffer* s_buffers;            /* every stand-in there is */
+CRITICAL_SECTION s_lock;      /* (the game's sound runs on threads of its own too) */
+bool s_lockMade;
+
+void Enter() { if (!s_lockMade) { InitializeCriticalSection(&s_lock); s_lockMade = true; } EnterCriticalSection(&s_lock); }
+void Leave() { LeaveCriticalSection(&s_lock); }
+
+/* the game's volume for a buffer (hundredths of a decibel, 0 the loudest) -> what the buffer gets */
+LONG Heard(LONG volume)
+{
+    int percent = PortVolume();
+    if (percent <= 0) return DSBVOLUME_MIN;
+    if (percent < 100) volume += (LONG)(2000.0 * log10(percent / 100.0));
+    return max(volume, (LONG)DSBVOLUME_MIN);
+}
 
 struct Buffer final : IDirectSoundBuffer {
     LONG refs = 1;
     IDirectSoundBuffer* real;
     LONG volume = 0;
-    explicit Buffer(IDirectSoundBuffer* real_) : real(real_) { real->SetVolume(DSBVOLUME_MIN); }
+    Buffer* next = 0;
+    explicit Buffer(IDirectSoundBuffer* real_) : real(real_)
+    {
+        real->SetVolume(Heard(volume));
+        Enter();
+        next = s_buffers;
+        s_buffers = this;
+        Leave();
+    }
+    ~Buffer()
+    {
+        Enter();
+        for (Buffer** at = &s_buffers; *at; at = &(*at)->next) if (*at == this) { *at = next; break; }
+        Leave();
+    }
     STDMETHODIMP QueryInterface(REFIID iid, void** out) override { return real->QueryInterface(iid, out); }
     STDMETHODIMP_(ULONG) AddRef() override { return ++refs; }
     STDMETHODIMP_(ULONG) Release() override { LONG n = --refs; if (!n) { real->Release(); delete this; } return n; }
@@ -39,7 +75,7 @@ struct Buffer final : IDirectSoundBuffer {
     STDMETHODIMP Play(DWORD reserved, DWORD priority, DWORD flags) override { return real->Play(reserved, priority, flags); }
     STDMETHODIMP SetCurrentPosition(DWORD at) override { return real->SetCurrentPosition(at); }
     STDMETHODIMP SetFormat(LPCWAVEFORMATEX format) override { return real->SetFormat(format); }
-    STDMETHODIMP SetVolume(LONG value) override { volume = value; return DS_OK; }
+    STDMETHODIMP SetVolume(LONG value) override { volume = value; real->SetVolume(Heard(value)); return DS_OK; }
     STDMETHODIMP SetPan(LONG value) override { return real->SetPan(value); }
     STDMETHODIMP SetFrequency(DWORD value) override { return real->SetFrequency(value); }
     STDMETHODIMP Stop() override { return real->Stop(); }
@@ -87,11 +123,10 @@ struct Sound final : IDirectSound {
     }
     STDMETHODIMP CreateSoundBuffer(LPCDSBUFFERDESC desc, LPDIRECTSOUNDBUFFER* out, LPUNKNOWN outer) override
     {
-        if (!g_port.mute) return real->CreateSoundBuffer(desc, out, outer);
-        DSBUFFERDESC silent = *desc;
-        silent.dwFlags |= DSBCAPS_CTRLVOLUME;
+        DSBUFFERDESC with = *desc;
+        with.dwFlags |= DSBCAPS_CTRLVOLUME;
         IDirectSoundBuffer* buffer = 0;
-        HRESULT result = real->CreateSoundBuffer(&silent, &buffer, outer);
+        HRESULT result = real->CreateSoundBuffer(&with, &buffer, outer);
         if (result != DS_OK) { *out = 0; return result; }
         *out = new Buffer(buffer);
         return DS_OK;
@@ -99,11 +134,12 @@ struct Sound final : IDirectSound {
     STDMETHODIMP GetCaps(LPDSCAPS caps) override { return real->GetCaps(caps); }
     STDMETHODIMP DuplicateSoundBuffer(LPDIRECTSOUNDBUFFER original, LPDIRECTSOUNDBUFFER* out) override
     {
-        if (!g_port.mute) return real->DuplicateSoundBuffer(original, out);
         IDirectSoundBuffer* buffer = 0;
         HRESULT result = real->DuplicateSoundBuffer(((Buffer*)original)->real, &buffer);
         if (result != DS_OK) { *out = 0; return result; }
-        *out = new Buffer(buffer);
+        Buffer* copy = new Buffer(buffer);
+        copy->SetVolume(((Buffer*)original)->volume);   /* (a copy starts with its original's volume) */
+        *out = copy;
         return DS_OK;
     }
     STDMETHODIMP SetCooperativeLevel(HWND window, DWORD level) override
@@ -135,4 +171,16 @@ extern "C" HRESULT WINAPI DirectSoundCreate(LPCGUID device, LPDIRECTSOUND* out, 
     if (result != DS_OK) return result;
     *out = new Sound(real);
     return DS_OK;
+}
+
+/* the volume setting has changed: every buffer gets its volume again */
+void PortVolumeChanged()
+{
+    int count = 0;
+    Enter();
+    for (Buffer* b = s_buffers; b; b = b->next, ++count) b->real->SetVolume(Heard(b->volume));
+    LONG first = 0;
+    if (s_buffers) s_buffers->real->GetVolume(&first);
+    Leave();
+    PortLog("Sound: volume %d%%: %ld hundredths of a decibel off each of %d buffers (the newest now at %ld)\n", PortVolume(), Heard(0), count, first);
 }

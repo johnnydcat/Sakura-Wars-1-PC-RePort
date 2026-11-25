@@ -221,7 +221,7 @@ case 0:++p->step;return;
 case 1:OptionLoadSprites();OptionInitMain(q);++p->step;return;
 case 2:OptionOpenMainWindow(q);g_option.fade=StartWindowMotion(g_option.mainWindow,0,100,12,0,100,12,1,33);SetHandleAutoClear(&g_option.fade);PlaySoundEffect(1);++p->step;return;
 case 3:if(!g_option.fade){OptionDrawMain(q);++p->step;}return;
-case 4:OptionMainInput(q);switch(q->choice){case OPTION_LOAD:p->step=10;break;case OPTION_EXIT:p->step=90;break;case OPTION_QUIT:p->step=20;break;case OPTION_KEYS:p->step=30;break;case OPTION_PAD:p->step=40;break;case OPTION_ITEMS:p->step=50;break;}OptionDrawMain(q);return;
+case 4:OptionMainInput(q);switch(q->choice){case OPTION_LOAD:p->step=10;break;case OPTION_EXIT:p->step=90;break;case OPTION_QUIT:p->step=20;break;case OPTION_KEYS:p->step=30;break;case OPTION_PAD:p->step=40;break;case OPTION_ITEMS:p->step=50;break;case OPTION_PORT:p->step=60;break;}OptionDrawMain(q);return;   /* PORT: OPTION_PORT, the port's settings (steps 60..63 below) */
 case 10:g_option.fade=StartWindowMotion(g_option.mainWindow,100,0,12,100,0,12,1,33);SetHandleAutoClear(&g_option.fade);PlaySoundEffect(2);goto fade_advance;
 
 case 12:BupOpenMenu(task,0);++p->step;return;
@@ -238,6 +238,12 @@ case 43:if(OptionIsPadMenuClosed()){g_option.fade=StartWindowMotion(g_option.mai
 case 50:g_option.fade=StartWindowMotion(g_option.mainWindow,100,0,12,100,0,12,1,33);SetHandleAutoClear(&g_option.fade);++p->step;return;
 case 52:OptionOpenItemMenu(task);++p->step;return;
 case 53:if(OptionIsItemMenuClosed()){g_option.fade=StartWindowMotion(g_option.mainWindow,0,100,12,0,100,12,1,33);SetHandleAutoClear(&g_option.fade);PlaySoundEffect(1);p->step=3;}return;
+/* PORT: the port's settings (port/menu.cpp), a page as the keys' and the pad's: the main window fades out, the page's
+   task runs, the main window comes back. Its labels are drawn again then, for the page can change their language. */
+case 60:g_option.fade=StartWindowMotion(g_option.mainWindow,100,0,12,100,0,12,1,33);SetHandleAutoClear(&g_option.fade);++p->step;return;
+case 61:if(g_option.fade)return;++p->step;return;
+case 62:Port_OptionOpenPage(task,g_option.sprites);++p->step;return;
+case 63:if(Port_OptionPageClosed()){WindowClearSpriteText(g_option.mainWindow,0);q->dirty=1;OptionDrawMain(q);g_option.fade=StartWindowMotion(g_option.mainWindow,0,100,12,0,100,12,1,33);SetHandleAutoClear(&g_option.fade);PlaySoundEffect(1);p->step=3;}return;
 case 90:g_option.fade=StartWindowMotion(g_option.mainWindow,100,0,12,100,0,12,1,33);SetHandleAutoClear(&g_option.fade);PlaySoundEffect(2);fade_advance:++p->step;return;
 case 11:case 21:case 31:case 41:case 51:case 91:if(g_option.fade)return;++p->step;return;
 case 92:DebugTrace0("OptionMenuSeq Terminated\n");OptionCloseMainWindow();OptionFreeSprites();task->proc=0;return;}}
@@ -282,6 +288,7 @@ g_option.mainWindow=WindowOpen(8,a,b,c,0xf0f0f0,0);
 ClearSurface(12,1);
 int image=GetUnitSetSprId(GetAnimeUnitSet(g_option.sprites),0);
 DrawSpriteOn(image,0,0,12,1);
+Port_OptionMainArt(12);   /* PORT: a box beside the items' for the port's settings, made of the picture's own */
 ((int (__stdcall *)(MenuRect*,int,int,int,int))SetRect)(&d,0,0,512,386);
 WindowBltToSprite(g_option.mainWindow,1,d,d,12,1);
 }
@@ -309,6 +316,8 @@ WindowDrawSpriteText(g_option.mainWindow,0,names[i],pos[i][0],pos[i][1],GetFont2
 WindowDrawSpriteText(g_option.mainWindow,0,"\201E",(GetSystemData()->speed+10)*24,93,GetFont24(),0x4040f0,0xc0c0c0);
 i=GetSystemData()->voiceOff+6;
 WindowDrawSpriteText(g_option.mainWindow,0,names[i],pos[i][0],pos[i][1],GetFont24(),0x4040f0,0xc0c0c0);
+/* PORT: the port's settings' label, on the items' row; red when the cursor is on it (and the items' is not then) */
+Port_OptionDrawMain(g_option.mainWindow,g_option.flags,p->row==OPTION_ROW_ITEMS&&p->column[OPTION_ROW_ITEMS],names[11],pos[11][0],pos[11][1]);
 p->dirty=0;
 }
 }
@@ -325,6 +334,7 @@ void OptionInputSpeed(OptionMainState*);void OptionInputConfigRow(OptionMainStat
  unsigned count=(&g_option.flags)[z];   /* (steering: the flags read through an index 0) */
  unsigned char old=p->row;
  count=(unsigned char)~count; if(count&OPTION_NO_ITEMS) count=5; else count=4;
+ count=5;   /* PORT: the items' row can always be reached: the port's settings are on it */
  OptionMainHitTest(p);
  if(IsButtonPressed(BUTTON_UP)) { PlaySoundEffect(3); if(!p->row) p->row=(unsigned char)(count-1); else --p->row; }
  else if(IsButtonPressed(BUTTON_DOWN)) { PlaySoundEffect(3); if(p->row>=(unsigned char)(count-1))p->row=0; else ++p->row; }
@@ -357,6 +367,9 @@ void OptionInputConfigRow(OptionMainState *p) {unsigned char old=p->column[OPTIO
 
 void OptionInputItemsRow(OptionMainState* p)
 {
+  /* PORT: the row has a second column, the port's settings (the only one where the items are left out): left
+     and right change the column, and OK on the second opens the settings (OPTION_PORT). 1: the cursor is there */
+  if (Port_OptionItemsRow(g_option.flags, &p->column[OPTION_ROW_ITEMS], &p->choice, &p->dirty)) return;
 
   if (IsButtonPressed(BUTTON_OK) != 0) {
     PlaySoundEffect(4);
@@ -388,6 +401,7 @@ for(i=0;i<5;i++) { if(IsInRect(x,y,r2[i])) { p->row=OPTION_ROW_SPEED; p->column[
 for(i=0;i<2;i++) { if(IsInRect(x,y,r3[i])) { p->row=OPTION_ROW_VOICE; p->column[OPTION_ROW_VOICE]=i; break; } }
 for(i=0;i<2;i++) { if(IsInRect(x,y,r4[i])) { p->row=OPTION_ROW_CONFIG; p->column[OPTION_ROW_CONFIG]=i; break; } }
 for(i=0;i<1;i++) { if(IsInRect(x,y,r5[i])) { p->row=OPTION_ROW_ITEMS; p->column[OPTION_ROW_ITEMS]=i; break; } }
+if(Port_OptionHit(x,y)) { p->row=OPTION_ROW_ITEMS; p->column[OPTION_ROW_ITEMS]=1; }   /* PORT: the port's settings' box */
 if(p->row!=oldc || p->column[p->row]!=olds) {
   if(!(p->row==oldc && (p->row==OPTION_ROW_SPEED||p->row==OPTION_ROW_VOICE))) PlaySoundEffect(3);
   p->dirty=1;

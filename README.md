@@ -29,6 +29,7 @@ The game's source in `game/` is the decompilation's, compiled as it is. Everythi
 | Install | A registry key under `HKEY_LOCAL_MACHINE`, or it won't start | None: it runs from the folder the game's data is in |
 | Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
 | Debug menu and trace | Compiled out of the release | Back, with `-debug` |
+| Settings | The cursor's speed, the voices, the keys and the pad's buttons, in the option menu | Those, and the port's own (the window, the scaling, the volume, the pad, the language) on a page of the same menu, kept in `SAVE\port.ini` |
 | Cursor | Moved every frame but drawn again only when something else on the screen changed: about 10 times a second on a still screen (the title's menu, a message waiting) | Drawn again whenever it has moved: 60 times a second |
 
 Sound still goes through DirectSound and the Windows audio codecs, as in the original. The port keeps a silent
@@ -37,7 +38,8 @@ game stood still and a sound's beginning was lost.
 
 The few changes made inside `game/` are marked `PORT:`: what a current compiler needs (an inline `operator delete`,
 the functions an optimiser must leave as written), the debug menu's hooks and output, the options that start in a
-scene or battle, and a handful of fixes (the cursor's redraw, two reads the original got away with).
+scene or battle, the option menu's box for the port's settings, and a handful of fixes (the cursor's redraw, two
+reads the original got away with).
 
 ## Building
 
@@ -122,15 +124,20 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`; `tools/install.py` does it), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-window] [-smooth] [-english] [-japanese] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log]
 ```
+
+What the window, the sound and the pad are like is set in the game ([Settings](#settings)) and remembered. An
+option here counts for the one run, over the settings, and is not written to them.
 
 | Option | |
 |---|---|
 | `-dir FOLDER` | the game's folder; by default the folder the program is in |
-| `-scale N` | the window is N times 640x480; by default the largest whole number that fits the desktop |
+| `-scale N` | the window is N times 640x480, in the middle of the desktop (not where it was left) |
 | `-fullscreen` | start full screen (Alt+Enter switches at any time) |
+| `-window` | start in a window, though the settings say full screen |
 | `-smooth` | smooth scaling rather than sharp pixels |
+| `-english`, `-japanese` | the port's own texts in that language |
 | `-debug` | the game's debug menu (Tab, or the number pad's `/`, opens and closes it) and its trace |
 | `-unlock` | unlocks what the game opens up as it is played (the title menu's post-game mode with its minigames, the extras' galleries and movies) and saves that to `SAVE\system.dat`, so once is enough |
 | `-scene CCPP` | starts in a script: chapter CC, part PP, as the files of `MACRO` are named (`-scene 0102`) |
@@ -138,8 +145,35 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-var N=V` | with `-scene` or `-stage`: sets the story's variable N to V first; repeat it for several. Battle 12 needs its units' health from the battle before: `-stage 12 -var 15=100 -var 25=100 -var 35=100 -var 45=100 -var 55=100 -var 65=100 -var 75=100` |
 | `-mute` | no sound |
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
-| `-background` | the game keeps running while another window is active |
+| `-background` | for tests: the game keeps running while another window is active, and its window opens behind the others without becoming the active one (full screen only if `-fullscreen` says so). To play with the game going on in the background, use the setting |
 | `-log` | writes the trace to `port.log` in the game's folder |
+
+### Settings
+
+The game's option menu (the title menu's fourth entry; in a scene, the menu button, Shift or the pad's Start,
+or a click on the speaker's face, while a message waits; in a battle, the menu button on your turn and then
+操作) has a box
+the original hasn't, beside the items': 環境設定, "Settings". It opens a page of the port's settings, drawn
+and worked as the game's own pages are (keys, pad or mouse): up and down choose a row, left and right change its
+value, OK changes it to the next; the last row, or cancel, goes back. A change shows at once and is written to
+`SAVE\port.ini`:
+
+| On the page | In `port.ini` | |
+|---|---|---|
+| 画面モード / Display | `fullscreen = 0` | a window, or the borderless full screen (Alt+Enter does the same, and is remembered too) |
+| ウィンドウサイズ / Window size | `scale = auto` | `auto` (the largest whole number of times 640x480 that fits the desktop), or 1 to 8; the page offers what fits |
+| スムージング / Smooth scaling | `smooth = 0` | smooth scaling rather than sharp pixels (a size that isn't a whole multiple is always smoothed) |
+| 画面比率 / Aspect ratio | `stretch = 0` | 4:3 with black bars, or stretched over the whole window or screen |
+| 整数倍表示 / Integer scaling | `integer = 0` | the picture only a whole number of times 640x480 (1920x1080: 1280x960 in the middle) |
+| ウィンドウ位置記憶 / Remember window | `remember_window = 1` | the window comes back where, and as large as, it was left (`window = LEFT TOP WIDTH HEIGHT`, written by the port) |
+| 非アクティブ時 / In background | `run_in_background = 0` | whether the game goes on or stops, as the original, while another program is the active one |
+| 音量 / Volume | `volume = 100` | 0 to 100, over all the game's sound and the movies' |
+| ゲームパッド / Game pad | `pad = 1` | off: no game pad is read |
+| デッドゾーン / Pad dead zone | `pad_dead_zone = 50` | 10 to 90: how far, in percent, the stick must be pushed to count as a direction (the game's own: 50) |
+| 言語/Language | `language = japanese` | `japanese` or `english`: the language of the port's own texts (this page; the game's text is Japanese) |
+
+The file is plain text and can be edited by hand; a line that is missing or can't be read leaves that setting at
+its default. The port's texts are one table in two languages, `port/text.cpp`.
 
 ### Game pads
 
@@ -159,7 +193,7 @@ cursor, as the arrow keys do. An XInput pad's buttons, with the game's own defau
 
 | Key | |
 |---|---|
-| Alt+Enter | full screen and back |
+| Alt+Enter | full screen and back (remembered, as the setting) |
 | F12 | saves a picture of the game's screen (640x480, exact) to `shots\shotNNNN.bmp` in the game's folder |
 | F11 | records the next 10 seconds (every other frame, 300 pictures, about 270 MB) to `shots\recNN_NNNN.bmp`; F11 again stops |
 
@@ -268,7 +302,8 @@ objects before the link:
 ## Layout
 
 - `game/`: the decompilation's source (`src/`, `include/`, `res/`) and the revision it is from.
-- `port/`: the port's own code.
+- `port/`: the port's own code (`settings.cpp`, `menu.cpp` and `text.cpp`: the settings, their page in the game's
+  option menu, and its texts in Japanese and English).
 - `compat/`: headers that stand in for ones a current compiler lacks (the old iostream, the DirectShow base
   classes), and the ones that put the port's functions in place of Windows'.
 - `config/symbols.json`: the decompilation's name for each address.

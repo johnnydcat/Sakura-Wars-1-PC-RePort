@@ -13,6 +13,7 @@
 #include <dinput.h>
 #include <mmsystem.h>
 #include <string.h>
+#include <initializer_list>
 #include "port.h"
 
 /* The data formats the game names (SetDataFormat). The devices here have one format each, so these only need to
@@ -156,6 +157,7 @@ void ReadPad(DIJOYSTATE* state)
     state->rgdwPOV[0] = state->rgdwPOV[1] = state->rgdwPOV[2] = state->rgdwPOV[3] = 0xFFFFFFFF;
     bool up = false, down = false, left = false, right = false;
     bool mine = g_port.background || GetForegroundWindow() == PortWindow();   /* another program's pad use isn't the game's */
+    if (g_port.nopad) s_padKind = 0;   /* (the setting can change while the game runs) */
     if (!s_padKind && !g_port.nopad && (s_padLookNow || GetTickCount() - s_padLooked > 3000)) FindPad();
     if (s_padKind == 1) {
         XState x;
@@ -182,6 +184,14 @@ void ReadPad(DIJOYSTATE* state)
                 down = a >= 11250 && a <= 24750; left = a >= 20250 && a <= 33750;
             }
         }
+    }
+    /* The stick's dead zone. The game takes an axis past a quarter or three quarters of its range for a
+       direction, which is the stick pushed half-way: the setting's 50. For another setting the axis is given as
+       at rest or pushed all the way. */
+    if (g_port.deadZone != 50) {
+        LONG reach = 0x8000 * min(max(g_port.deadZone, 1), 99) / 100;
+        for (LONG* axis : { &state->lX, &state->lY })
+            *axis = *axis - 0x7FFF <= -reach ? 0 : *axis - 0x7FFF >= reach ? 0xFFFF : 0x7FFF;
     }
     for (int i = 0; i < 10; ++i) if (s_testPad[i]) state->rgbButtons[i] = 0x80;
     if (up || s_testPad[PORT_PAD_UP]) state->lY = 0;

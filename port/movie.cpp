@@ -100,8 +100,9 @@ struct Player {
             if (block.dwFlags & WHDR_INQUEUE) continue;
             short* out = (short*)block.lpData;
             int count = min((int)heard->count, PLM_AUDIO_SAMPLES_PER_FRAME) * 2;
+            float loud = 327.67f * PortVolume();   /* (the volume setting) */
             for (int n = 0; n < count; ++n) {
-                float v = heard->interleaved[n] * 32767.0f;
+                float v = heard->interleaved[n] * loud;
                 out[n] = (short)(v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : v);
             }
             block.dwBufferLength = count * sizeof(short);
@@ -155,7 +156,7 @@ struct Player {
         desc.dwHeight = height;
         if (!rgb || ddraw->CreateSurface(&desc, &frame, 0) != DD_OK) return false;
         plm_set_video_decode_callback(movie, OnVideo, this);
-        if (plm_get_num_audio_streams(movie) > 0 && !g_port.mute) {
+        if (plm_get_num_audio_streams(movie) > 0 && PortVolume() > 0) {
             WAVEFORMATEX format = { WAVE_FORMAT_PCM, 2, (DWORD)plm_get_samplerate(movie), 0, 4, 16, 0 };
             format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
             if (waveOutOpen(&sound, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR) {
