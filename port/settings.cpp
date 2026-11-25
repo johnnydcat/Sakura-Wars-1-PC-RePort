@@ -197,7 +197,7 @@ bool PortSavedWindow(RECT* window)
 
 void PortSaveWindow(const RECT& window)
 {
-    if (!g_port.remember) return;
+    if (!g_port.remember || g_port.background) return;   /* (a test's window, placed by the test, isn't the player's) */
     if (s_hasWindow && EqualRect(&s_window, &window)) return;
     s_window = window;
     s_hasWindow = true;
