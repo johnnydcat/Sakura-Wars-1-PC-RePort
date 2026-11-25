@@ -77,7 +77,7 @@ def package() -> dict | None:
 
 def work_dir() -> Path:
     if os.environ.get("SW1PORT_WORK"):
-        return Path(os.environ["SW1PORT_WORK"]).resolve()
+        return Path(os.environ["SW1PORT_WORK"]).resolve() / "sw1port"   # (a folder of its own: it is deleted whole)
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "SW1Port"
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "sw1port"

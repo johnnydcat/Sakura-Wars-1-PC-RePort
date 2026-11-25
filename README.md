@@ -108,7 +108,7 @@ builds that on your computer, from the source it brings and your own `ADVcore.ex
   ticked that you accept it; nothing accepts it for you. If you have them already (a folder laid out as xwin
   lays it out), name the folder instead: then nothing is downloaded and the installer needs no network.
 - **A few minutes, and about 1 GB** in a work folder: `%LOCALAPPDATA%\SW1Port` on Windows, `~/.cache/sw1port` on
-  Linux (the variable `SW1PORT_WORK` names another). What is downloaded and built is kept there, so installing
+  Linux (the variable `SW1PORT_WORK` names another place: its `sw1port` folder). What is downloaded and built is kept there, so installing
   again is quick and needs no download; a download that was interrupted goes on from where it stopped the next
   time; `build.log` there has all of the build. The last page offers to delete the folder: it isn't needed to
   play.

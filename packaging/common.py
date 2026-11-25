@@ -28,9 +28,9 @@ def version() -> str:
 
 
 def source_files() -> list[Path]:
-    """The repository's files a package carries, relative to ROOT: those git has (or would take: not the ignored
-    ones), so that nothing that only lies in a working copy (a build, an original program) can get in."""
-    r = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *CARRIED],
+    """The repository's files a package carries, relative to ROOT: those git has (committed or
+    added: an untracked file is not taken), so that nothing that only lies in a working copy (a build, an original program) can get in."""
+    r = subprocess.run(["git", "ls-files", "-z", "--cached", "--", *CARRIED],
                        cwd=ROOT, capture_output=True)
     if r.returncode:
         sys.exit("packaging: `git ls-files` failed: a package is made from a git checkout\n" + r.stderr.decode(errors="replace"))
