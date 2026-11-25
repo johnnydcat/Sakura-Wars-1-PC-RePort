@@ -233,6 +233,7 @@ static int OwnBackground(HDC dc, int x, int y, int width, int height)
 LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, int tabs, const INT* stops, int origin)
 {
     int length, shift;
+    if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return PortEnglishExtent(text, count, line); }
     const wchar_t* wide = PortWide(text, count, &length);
     int height = StandIn(dc, &shift);
     if (!height) return TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin);
@@ -245,6 +246,7 @@ LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, in
 DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs, const INT* stops)
 {
     int length, shift;
+    if (int line = PortEnglishFont(dc)) return PortEnglishExtent(text, count, line);
     const wchar_t* wide = PortWide(text, count, &length);
     int height = StandIn(dc, &shift);
     DWORD size = GetTabbedTextExtentW(dc, wide, length, tabs, stops);
@@ -254,6 +256,7 @@ DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs,
 BOOL WINAPI Port_TextOutA(HDC dc, int x, int y, LPCSTR text, int count)
 {
     int length, shift;
+    if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return TRUE; }
     const wchar_t* wide = PortWide(text, count, &length);
     int height = StandIn(dc, &shift);
     if (!height) return TextOutW(dc, x, y, wide, length);

@@ -122,7 +122,7 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`; `tools/install.py` does it), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log] [-english]
 ```
 
 | Option | |
@@ -140,6 +140,20 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
 | `-background` | the game keeps running while another window is active |
 | `-log` | writes the trace to `port.log` in the game's folder |
+| `-english` | the text in English, from the `ENGLISH` folder in the game's folder: see [English](#english) |
+
+### English
+
+`-english` shows the story's text in English. The English is not part of this repository: `tools/english.py`
+makes it from your own copy of the Saturn version's fan translation (the Japanese and the translated discs)
+and your PC game, into an `ENGLISH` folder in the game's folder:
+
+```
+python tools/english.py --pc C:\Games\Sakura1 --saturn-jp PATH\TO\JAPANESE\DISCS --saturn-en PATH\TO\TRANSLATED\DISCS
+```
+
+`docs/english.md` has what is covered (98% of the story's messages; pictures with text and the movies are
+not) and the formats.
 
 ### Game pads
 
@@ -263,7 +277,8 @@ objects before the link:
   a new game and a battle's opening. Not played by hand. Its game files are built without optimisation
   (`--opt od`, its default): optimised, clang reasons from the sizes of globals the game reads past on purpose,
   and 13 of the 27 battles crashed at their start.
-- **An English translation.**
+- **English**: the text only, and as far as `docs/english.md` says; pictures with text in them and the movies
+  stay Japanese.
 
 ## Layout
 

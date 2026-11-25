@@ -21,6 +21,7 @@ struct PortOptions {
     int background;   /* the game goes on when its window isn't the active one */
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
+    int english;      /* the text in English, from the ENGLISH folder (tools/english.py makes it) */
 };
 extern PortOptions g_port;
 
@@ -47,6 +48,12 @@ void PortPadChanged();                       /* a device was plugged in or taken
 void PortInputFocusLost();
 void PortSetTestCursor(int x, int y);
 bool PortTestCursor(POINT* at);
+
+/* English (port/english.cpp): whether dc has an English font (its line's height, or 0); what a text measures and
+   draws as in it */
+int PortEnglishFont(HDC dc);
+DWORD PortEnglishExtent(const char* text, int count, int line);
+void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line, int rise);
 
 /* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
 const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);

@@ -1,7 +1,7 @@
 /* Where the program starts: the port's options, the folder the game runs in, then the game's own WinMain.
 
        ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute]
-                   [-background] [-nopad] [-log]
+                   [-background] [-nopad] [-log] [-english]
 
    -dir         the game's folder (the one with SAKURA1, SAKURA2, SAKURA3, MACRO, MOVIE and SAVE); by default the
                 folder this program is in
@@ -17,6 +17,8 @@
    -mute        no sound
    -background  the game goes on while another window is the active one (for tests)
    -multi       starts though a copy of the game is running already (tests side by side; gamerun.py gives it)
+   -english     the text in English, from the ENGLISH folder in the game's folder (tools/english.py makes it from
+                your own copy of the Saturn fan translation)
    -nopad       no game pad is read (for a device that Windows takes for one and that pushes the cursor)
    -log         writes port.log in the game's folder */
 #include <windows.h>
@@ -63,6 +65,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-mute")) g_port.mute = 1;
         else if (!wcscmp(args[i], L"-nopad")) g_port.nopad = 1;
         else if (!wcscmp(args[i], L"-multi")) g_port.multi = 1;
+        else if (!wcscmp(args[i], L"-english")) g_port.english = 1;
         else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
         else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
         else if (!wcscmp(args[i], L"-var") && i + 1 < count) {

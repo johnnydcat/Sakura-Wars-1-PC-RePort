@@ -1121,7 +1121,7 @@ LOGFONTA f;
 f.lfHeight=24;f.lfWidth=12;f.lfEscapement=0;f.lfOrientation=0;f.lfWeight=500;f.lfItalic=0;f.lfUnderline=0;f.lfStrikeOut=0;f.lfCharSet=SHIFTJIS_CHARSET;f.lfOutPrecision=0;f.lfClipPrecision=0;f.lfQuality=0;f.lfPitchAndFamily=FIXED_PITCH|FF_MODERN;
 lstrcpy(f.lfFaceName,"\202l\202r \203S\203V\203b\203N");HFONT font=CreateFontIndirectA(&f);
 char* p=text;int n=lstrlen(p)/2;
-for(int i=0;i<n;i++){char buf[3];memset(buf,0,3);*(short*)buf=*(short*)p;WindowDrawSpriteText(window,0,buf,x+i*24,y,font,0xf0f0f,0xc0c0c0);p+=2;}
+for(int i=0;i<n;i++){char buf[3];memset(buf,0,3);*(short*)buf=*(short*)p;WindowDrawSpriteText(window,0,buf,x+i*24,y,(HFONT)Port_ChoiceFont((int)font),0xf0f0f,0xc0c0c0);p+=2;}   /* PORT: -english, an English choice has a font of its own */
 if(font)DeleteObject(font);return 1;
 }
 
