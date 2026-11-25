@@ -5,9 +5,9 @@ its decompilation, [sakura-wars-1-pc-decomp](../sakura-wars-1-pc-decomp). The or
 (its text is Shift-JIS) and a DirectDraw wrapper such as DxWnd (it asks for an exclusive 640x480 16-bit screen).
 This build needs neither.
 
-**Status: early, and it runs.** Built with Visual Studio 2019, it starts, plays its movies, shows the title screen
-and takes input, in a resizable window, on a system that isn't Japanese. It has not been played through; see
-[What isn't done](#what-isnt-done).
+**Status: playable, not yet played through.** Every script and every battle starts and runs; scenes, battles,
+minigames, movies, saving and the theatre have been played in part, in a resizable window, on a system that isn't
+Japanese, with a game pad, and on Linux with Wine. See [What isn't done](#what-isnt-done).
 
 ## No proprietary files
 
@@ -35,9 +35,9 @@ Sound still goes through DirectSound and the Windows audio codecs, as in the ori
 buffer playing so that the sound device stays started: starting it takes Windows about half a second, in which the
 game stood still and a sound's beginning was lost.
 
-The few changes made inside `game/` are marked `PORT:` (at present: an inline `operator delete` that a current
-compiler takes for the whole program's, the debug menu's hooks, and the two debug output functions the release had
-emptied).
+The few changes made inside `game/` are marked `PORT:`: what a current compiler needs (an inline `operator delete`,
+the functions an optimiser must leave as written), the debug menu's hooks and output, the options that start in a
+scene or battle, and a handful of fixes (the cursor's redraw, two reads the original got away with).
 
 ## Building
 
@@ -240,9 +240,10 @@ objects before the link:
 
 ## What isn't done
 
-- **Not played through.** Seen running so far: the opening credits and movie, the title screen and its menu, the
-  first chapter's title card and first scene, and the debug menu. Also tried: saving, loading a save into the first battle (its
-  opening event plays), a battle started from the debug menu, and (by hand) the post-game mode and one minigame. Sound has not been checked by ear.
+- **Not played through.** Played in part, by hand: the opening, the title and its menu, scenes and their timed
+  choices, movies, saving and loading, the theatre on foot, the post-game mode, minigames, and battles (the first
+  from a save through to the next scene, battle 9, two boss phases). Sound was listened to and is right.
+  `docs/to-test.md` lists what is still to try.
 - **Built optimised (`--opt o2`, the default), played in part**: minigames, scenes, movies, the theatre, and battles (the first
   from a save through to the next scene, battle 9, two boss phases). `--opt od` builds without optimisation. The decompiled code leans on things an optimiser doesn't keep: 30 functions are written `void` though
   their callers read what they leave in eax (one such call dropped, and an animation loop never ended).
@@ -278,5 +279,6 @@ objects before the link:
 
 ## License
 
-The port's own code is to be licensed by its author. `game/` is the decompilation's (MIT). pl_mpeg is MIT. The
-game itself is SEGA's and is not part of this repository.
+The port's own work is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`LICENSE`). `game/` is
+the decompilation's, MIT (`game/LICENSE`). pl_mpeg is MIT. The game itself is SEGA's and is not part of this
+repository.
