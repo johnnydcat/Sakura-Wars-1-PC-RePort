@@ -30,6 +30,14 @@ several mangled names. The original build resolved every one of them by address;
   one array into the next finds what it found there. A global that is zero here but among the original's
   initialised data (Visual C++ 6 put `= 0` there in some files) gets a section of zeros in its place.
 
+- Bases. The start of each of the original's three blocks of data (constants, initialised data, zero data) gets
+  a symbol (BASES below), at the front of the padding. Code can name the game's data by its distance from one
+  of them instead of by a global's own symbol (tools/clangcc.py does, and says why). Every such address is
+  checked here: it must be where the game's data is laid out. One that isn't (a constant the port defines
+  itself, a library's) is given back its own symbol. Such an object lists the globals it means in a section
+  (REFERENCES) that is only for this and the linker to see their symbols by: it is marked to be left out of the
+  program.
+
 - Narrow results. A function that returns a bool, a char or a short is renamed `_func_X$n`, and `_func_X` becomes
   a stub (OUT_DIR/_narrow.obj, linked too) that calls it and widens its result to 32 bits: the game's callers,
   which declare functions their own way, read the whole register (port/narrow.cpp).
@@ -52,6 +60,13 @@ CODE, INIT, UNINIT, COMDAT, READ, WRITE = 0x20, 0x40, 0x80, 0x1000, 0x40000000, 
 ALIGN = 0x00F00000
 PAGE = 4096
 DATA_END = 0x552000      # where the original program's initialised data ends and its zero data starts
+# The original program's data: (where it starts, where it ends, the symbol that stands for its start in a build)
+# of its constants (.rdata), its initialised data and its zero data (both .data).
+BASES = ((0x51B000, 0x529000, "port_gdata_r"), (0x529000, DATA_END, "port_gdata_d"), (DATA_END, 0xB32000, "port_gdata_z"))
+GROUPS = (b".rdata", b".data", b".bss")   # the section each of them is here, in BASES' order
+DIR32 = 0x06
+REFERENCES = b".pgnames"   # a section that only names symbols (tools/clangcc.py): not linked in
+REMOVE = 0x800             # (IMAGE_SCN_LNK_REMOVE)
 LAYOUT = "_layout.obj"   # the padding between the game's globals, written beside the objects
 NARROW = "_narrow.obj"   # the stubs that widen the results of functions returning less than 32 bits
 # a C++ function's return type in its mangled name (a free function, a method, a static method)
@@ -83,20 +98,19 @@ def key_of(name: bytes, real: dict) -> bytes | None:
 def padding(placed: list, lines: list, promoted: list) -> bytes:
     """An object of nothing but padding: one section for every gap between two of the game's globals that are
     neighbours in the original program, named so the linker puts it between them, and one in front of each group
-    that puts the group's first global at its original offset in a page. With it every global of a group is as
-    far from every other as in the original program."""
+    that reaches from where the original's block of data starts to the group's first global (it starts a page, as
+    the original's block does, and has the block's symbol of BASES). With it every global of a group is as far
+    from every other, and from its block's start, as in the original program."""
     sections = []   # (name, size, flags, symbols: [(name, offset)])
     # A global that is zero here (.bss) but among the original's initialised data: a section of zeros in its
     # place in .data, with its symbols (the object's own section stays, unnamed).
     for address, size, align, symbols in promoted:
         sections.append((b".data$g%08X" % address, size, INIT | READ | WRITE | align.bit_length() << 20, symbols))
-    for group in (b".rdata", b".data", b".bss"):
+    for group, (origin, _, base) in zip(GROUPS, BASES):
         mine = sorted(p for p in placed if p[0] == group)
-        if not mine:
-            continue
         flags = (UNINIT if group == b".bss" else INIT) | READ | (0 if group == b".rdata" else WRITE)
-        first = mine[0][1]
-        sections.append((group + b"$g00000000", first % PAGE or PAGE, flags | 13 << 20, []))   # (13: 4096 bytes)
+        first = mine[0][1] if mine else origin + PAGE
+        sections.append((group + b"$g00000000", first - origin, flags | 13 << 20, [(b"_" + base.encode(), 0)]))   # (13: 4096 bytes)
         for (_, a, size, where), (_, b, _, there) in zip(mine, mine[1:]):
             if b > a + size:
                 sections.append((group + b"$g%08X" % (a + size), b - a - size, flags | 1 << 20, []))
@@ -187,6 +201,34 @@ class Obj:
                 if struct.unpack_from("<I", self.head, relocs + 10 * i + 4)[0] == old:
                     struct.pack_into("<I", self.head, relocs + 10 * i + 4, new)
 
+    def relocations(self):
+        """(where its symbol index is in the head, where the 4 bytes it applies to are, symbol, type) of every
+        relocation of the code and the data."""
+        for n in range(self.nsec):
+            at = 20 + 40 * n
+            name = bytes(self.head[at:at + 8])
+            if name.startswith(b"/"):
+                off = int(name[1:].rstrip(b"\0"))
+                name = bytes(self.strings[off:self.strings.index(b"\0", off)])
+            if name.startswith(b".debug"):
+                continue
+            raw, relocs = struct.unpack_from("<II", self.head, at + 20)
+            count, = struct.unpack_from("<H", self.head, at + 32)
+            first = 0
+            if count == 0xFFFF and struct.unpack_from("<I", self.head, at + 36)[0] & 0x01000000:
+                count, first = struct.unpack_from("<I", self.head, relocs)[0], 1   # (more than 65535: the first holds the count)
+            for i in range(first, count):
+                where, symbol, kind = struct.unpack_from("<IIH", self.head, relocs + 10 * i)
+                yield relocs + 10 * i + 4, raw + where, symbol, kind
+
+    def leave_out(self, section: bytes) -> None:
+        """The sections of that name are marked as not part of the linked program."""
+        for n in range(self.nsec):
+            at = 20 + 40 * n
+            if bytes(self.head[at:at + 8]).rstrip(b"\0") == section:
+                flags, = struct.unpack_from("<I", self.head, at + 36)
+                struct.pack_into("<I", self.head, at + 36, flags | REMOVE)
+
     def name_ref(self, new: bytes) -> bytes:
         if len(new) <= 8:
             return new.ljust(8, b"\0")
@@ -257,9 +299,18 @@ def main() -> int:
             size, flags = obj.section(section)
             if flags & COMDAT:
                 group = b".bss" if flags & UNINIT else b".data" if flags & WRITE else b".rdata"
-                if group == b".bss" and address < DATA_END:
+                original = next((g for g, (origin, end, _) in zip(GROUPS, BASES) if origin <= address < end), None)
+                if group == b".bss" and original == b".data":
                     promote.append((obj, section, address, size))
                     placed.append((b".data", address, size, obj.path.name))
+                    continue
+                if group != original:
+                    # Its kind here is not the original's (a constant of the original's that can be written here:
+                    # the port's own in port/data.cpp). It can't go between its neighbours in the original, which
+                    # are in another section here, so it stays where the linker puts it, and is named by its symbol.
+                    lines.append(("NOT LAID OUT: " if obj.path.name.startswith("text_") else "not laid out, and needn't be: ")
+                                 + f"D_{address:08X} ({obj.path.name}) is in {group.decode()} here, the original has it "
+                                 + ("nowhere in its data" if original is None else f"in its {original.decode()}"))
                     continue
                 obj.name_section(section, group + b"$g%08X" % address)
                 obj.limit_alignment(section, address & -address)
@@ -294,6 +345,48 @@ def main() -> int:
         elif key not in by_key:   # (one with a name is a library's: c_dfDIKeyboard, IID_IGraphBuilder)
             lines.append(f"NOT DEFINED and inside no global: {said(key)} (the nearest below, D_{base:08X}, "
                          f"has {left:#x} bytes)")
+
+    # Addresses given as a distance from the start of one of the original's blocks of data (BASES): right if the
+    # address is in one of the game's globals as laid out here. One that isn't gets the symbol of that address
+    # back, if it has one (it is defined elsewhere: the port's own, a library's). Without one, it is still right
+    # between the block's start and its last global here, in the padding (the end a loop runs to; and the
+    # compiler may add an address up in parts, the block's start in one register, the distance in another).
+    spans = []
+    for group, (origin, end, base) in zip(GROUPS, BASES):
+        mine = sorted((a, a + size) for g, a, size, _ in placed if g == group)
+        spans.append((b"_" + base.encode(), origin, mine, max((b for _, b in mine), default=origin)))
+    based = by_symbol = 0
+    for obj in objs:
+        bases = {i: span for i, name, _, section, storage in obj.symbols() if storage == EXTERNAL and section == 0
+                 for span in spans if span[0] == name}
+        if not bases:
+            continue
+        obj.leave_out(REFERENCES)
+        own: dict[bytes, int] = {}
+        for at, where, symbol, kind in obj.relocations():
+            if symbol not in bases:
+                continue
+            name, origin, mine, last = bases[symbol]
+            if kind != DIR32:
+                lines.append(f"NOT LAID OUT: {obj.path.name} uses {name[1:].decode()} in a relocation of type {kind:#x}")
+                continue
+            address = origin + struct.unpack_from("<i", obj.head, where)[0]
+            based += 1
+            key = b"D_%08X" % (address & 0xFFFFFFFF)
+            at_global = bisect.bisect_right(mine, (address, 1 << 32)) - 1
+            if at_global >= 0 and address < mine[at_global][1]:
+                continue
+            if key in defined or key in by_key:
+                # (named as the rest of this does: `_D_X` if an object here defines it, else the library's name)
+                new = b"_" + (key if key in defined else by_key[key])
+                if new not in own:
+                    own[new] = obj.add_symbol(new, 0, 0)
+                struct.pack_into("<I", obj.head, at, own[new])
+                struct.pack_into("<i", obj.head, where, 0)
+                by_symbol += 1
+            elif not origin <= address <= last:
+                lines.append(f"NOT LAID OUT: {obj.path.name} uses the address {address:#x}, which is outside the game's "
+                             f"data as it is laid out ({origin:#x} to {last:#x})")
 
     library: dict[bytes, set] = {}
     widen = []   # (object, symbol, key, how) of the functions that return less than 32 bits
@@ -371,8 +464,6 @@ def main() -> int:
         obj.write(out_dir / obj.path.name)
     if not (out_dir / LAYOUT).exists() or (out_dir / LAYOUT).read_bytes() != layout:
         (out_dir / LAYOUT).write_bytes(layout)
-    for _, address, _, where in (p for p in placed if p[0] == b".data" and p[1] >= DATA_END):
-        lines.append(f"initialised here, zero in the original: D_{address:08X} ({where})")
     for key, names in sorted(library.items()):
         lines.append(f"not the game's (left to the libraries): {said(key)}: "
                      + " ".join(sorted(n.decode() for n in names)))
@@ -380,8 +471,9 @@ def main() -> int:
         report.write_text("\n".join(sorted(set(lines), key=lines.index)) + "\n", encoding="utf-8")
     count = lambda start: sum(line.startswith(start) for line in set(lines))
     print(f"canon: {len(objs)} objects, {len(defined)} game addresses ({inside} inside another's global), "
-          f"{len(library)} left to the libraries, {len(stubs)} results widened; {count('NOT DEFINED')} not defined, {count('NO ADDRESS')} globals without an address, "
-          f"{count('defined in several')} defined twice"
+          f"{len(library)} left to the libraries, {len(stubs)} results widened, {based} addresses from the data's start "
+          f"({by_symbol} given their symbol); {count('NOT DEFINED')} not defined, {count('NO ADDRESS')} globals without an address, "
+          f"{count('defined in several')} defined twice, {count('NOT LAID OUT')} not laid out"
           + (f" (see {report})" if report else ""))
     return 0
 

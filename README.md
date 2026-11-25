@@ -79,6 +79,19 @@ touched): loop variables used after their loop, functions declared again with an
 to `void*`, some inline assembly, and the 30 functions of `config/void_results.json` (clang drops the call whose
 result they leave in eax; their copy moves it there outright). The top of that file has the details.
 
+It also keeps clang's optimiser from the one thing in the game's source that it can't be trusted with. The
+decompilation defines a global with whatever type suited it (`short D_00AF5DA0[1]`) and its code reaches past
+it on purpose, into what the original program had next (that one is 48 bytes of menus). To clang a global is an
+object of the size its type says, and apart from every other global: of the six stores that set those menus up
+it kept the last, which "overwrites the whole object", and 13 of the 27 battles crashed at their start. No
+compiler flag turns that reasoning off. So `clangcc.py` compiles an optimised file in two steps, through LLVM's
+assembly, and in between rewrites every use of a game global in the code as a distance from the start of the
+original program's data (`port_gdata_z + 0x5A3DA0`). The three starts (constants, initialised data, zero data)
+are symbols without a size that `tools/canon.py` puts in front of the game's data, so the optimiser sees what
+the original program had: three blocks of memory and addresses in them, and nothing to reason from but those
+addresses, which are true (the data is laid out as the original's; `canon.py` checks every address used this
+way, `tools/layout.py` the result). The definitions, and the addresses in the data itself, stay as they are.
+
 The result is another program than Visual Studio's build of the same source: see [What isn't
 done](#what-isnt-done) for how far it was tried.
 
@@ -260,6 +273,10 @@ objects before the link:
   padding, so the linker lays the game's data out exactly as the original program had it. Code that runs past
   the end of one array into the next (a decompiled game has such code) finds what it found in the original.
   `python tools/layout.py` checks this from the linker's map.
+- the start of each of the original's three blocks of data (constants, initialised data, zero data) gets a symbol
+  (`port_gdata_r`, `_d`, `_z`), which the clang build's code names the game's data from (see [On Linux, with
+  clang](#on-linux-with-clang)); each address named that way is checked to be where a global is laid out, and one
+  that isn't (a constant the port defines itself) gets its own symbol back.
 - a function that returns a `bool`, a `char` or a `short` gets a stub that widens its result to 32 bits. The
   game's callers read the whole register (`IsCrossFadeDone() == 1`), which Visual C++ 6 happened to fill and a
   current compiler doesn't: without the stubs fades ended at once and battles' opening events never ran
@@ -292,11 +309,18 @@ objects before the link:
 - **Linux**: played with Wine (see [Linux](#linux)), not a program of Linux's own. It can be built there, with
   clang, as a Windows program. A native one would mean replacing the window, GDI text, DirectSound and the
   Windows audio codecs, and a 32-bit Linux build of the game's source.
-- **The clang build**: swept (`tools/sweep.py --exe ... --map ...`) with the same result as Visual Studio's, every
-  script and battle starting, and its data laid out as the original's (`tools/layout.py`); under Wine played into
-  a new game and a battle's opening. Not played by hand. Its game files are built without optimisation
-  (`--opt od`, its default): optimised, clang reasons from the sizes of globals the game reads past on purpose,
-  and 13 of the 27 battles crashed at their start.
+- **The clang build**: built optimised like Visual Studio's (`--opt o2`, the default), swept (`tools/sweep.py
+  --exe ... --map ...`) with the same result as Visual Studio's, every script and battle starting but `0107`,
+  and its data laid out as the original's (`tools/layout.py`); battle 4 run through its opening and its first
+  commands beside Visual Studio's build, with the same trace. Not played by hand, and under Wine only the
+  unoptimised build was (into a new game and a battle's opening). Before its code named the game's data by
+  address (see [On Linux, with clang](#on-linux-with-clang)), 13 of the 27 battles crashed at their start,
+  and 39 functions in all had lost stores (a minigame, bosses' moves, battles' events: nothing a sweep
+  reaches). That takes away what clang could make of the game's globals. It doesn't make the rest of the
+  decompiled code safe from an optimiser: a local array read past its end would not be caught, and the four
+  variables clang itself says are read unset (`g` in text_00421090.cpp, `lastUnit` in text_0042D8C0.cpp, `angle`
+  in text_0046D500.cpp, `y` in text_004788F0.cpp) get whatever the optimiser leaves there, as with Visual
+  Studio's. `--opt od` still builds it without optimisation.
 - **An English translation.**
 
 ## Layout

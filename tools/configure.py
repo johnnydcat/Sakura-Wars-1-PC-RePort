@@ -15,7 +15,8 @@ and llvm-rc instead, on Linux for one. It needs the headers and libraries of Vis
 Windows SDK, for x86: give each folder of headers with --winsdk-include (the compiler's include, the SDK's ucrt,
 shared and um) and each folder of libraries with --winsdk-lib (the compiler's lib/x86, the SDK's ucrt/x86 and
 um/x86). They can be a Windows installation's own folders, or what a tool such as xwin fetches from Microsoft.
-tools/clangcc.py compiles the game's files, mending what clang-cl refuses of Visual C++'s C++ in a copy.
+tools/clangcc.py compiles the game's files, mending what clang-cl refuses of Visual C++'s C++ in a copy, and,
+optimised, naming the game's data so that clang's optimiser can't reason from the sizes the source gives it.
 Standard library only.
 """
 import argparse
@@ -29,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHA256 = "2a5c088ed987b0fbddaeef54de2c0cca1beb8cbd5922dbe9d5fe5ba07dddd1d9"
 
-# game sources clang compiles optimised whatever --opt says, and why
+# game sources clang compiles optimised whatever --opt says (with --opt od, that is), and why
 CLANG_OPTIMISED = {
     "text_00405390.cpp": "its screen-fade loop is assembly that uses every register: unoptimised, clang keeps some "
                          "for itself and has none left for it (\"inline assembly requires more registers than available\")",
@@ -101,11 +102,13 @@ def main() -> int:
     build.mkdir(exist_ok=True)
     clang = args.toolchain == "clang"
     # The game's code reaches from one global into the next (the data keeps the original's layout so that it finds
-    # what it found there). clang's optimiser takes that for something that can't happen and drops or bends such
-    # code: 13 of the 27 battles crashed at their start. So with clang the game's files are not optimised unless
-    # --opt asks; Visual C++'s optimiser doesn't reason from a global's size, and o2 is tried there.
+    # what it found there). clang's optimiser takes each global for an object of its own, of the size its type
+    # says, and dropped such code (stores it took for dead: 13 of the 27 battles crashed at their start). So
+    # tools/clangcc.py compiles an optimised file in two steps and has its code name the game's data by its place
+    # in the original's data instead (the top of that file); with that, o2 is the default for both compilers.
+    # Visual C++'s optimiser doesn't reason from a global's size.
     if args.opt is None:
-        args.opt = "od" if clang else "o2"
+        args.opt = "o2"
     if clang:
         import shutil
         for tool in ("clang-cl", "lld-link", "llvm-rc"):
