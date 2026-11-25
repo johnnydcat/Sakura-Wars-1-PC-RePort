@@ -39,7 +39,8 @@ REPLACED = {
     "text_00415AD0.cpp": "the movie player's DirectShow renderer, built on base classes no current SDK has: port/movie.cpp",
 }
 CHARSET = ["/source-charset:.932", "/execution-charset:.932"]   # (cl; clang-cl reads bytes as they are)
-CLANG = ["--target=i686-pc-windows-msvc", "-fms-compatibility-version=19.28"]
+# (/X: only the headers named with --winsdk-include, not those of a Visual Studio that happens to be installed)
+CLANG = ["--target=i686-pc-windows-msvc", "-fms-compatibility-version=19.28", "/X"]
 COMMON = ["/nologo", "/c", "/MT", "/Z7", "/Gy", "/Gw", "/EHsc", "/arch:IA32", "/Oy-", "/GS-",
           "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_WARNINGS", "/DWIN32", "/D_WINDOWS", "/D_MBCS",
           "/D_WIN32_WINNT=0x0601"]
@@ -134,10 +135,13 @@ def main() -> int:
             "  deps = msvc", "  description = clang-cl $in", "",
             "rule gamecc", "  command = $py tools/clangcc.py $out $in clang-cl $common $flags /showIncludes",
             "  deps = msvc", "  description = clang-cl $in", ""]
-        # (llvm-rc reads no Shift-JIS: tools/rcutf8.py writes the script out in UTF-8 first)
-        rc_rule = ("  command = $py tools/rcutf8.py $in build/res/advcore.utf8.rc && llvm-rc /C 65001 /I build/res /I game/res "
-                   + " ".join(f'/I "{Path(d).resolve()}"' for d in args.winsdk_include) + " /FO $out build/res/advcore.utf8.rc")
-        link_rule = f"  command = lld-link {' '.join(LINK)} {libpaths} /OUT:$out /PDB:build/bin/ADVcore.pdb "
+        # (llvm-rc reads no Shift-JIS: tools/rcutf8.py writes the script out in UTF-8 first; a step of its own,
+        # as ninja on Windows runs a command without a shell to chain two with)
+        compile_rules += ["rule rcutf8", "  command = $py tools/rcutf8.py $in $out", "  description = rcutf8 $in", ""]
+        rc_rule = ("  command = llvm-rc /C 65001 /I build/res /I game/res "
+                   + " ".join(f'/I "{Path(d).resolve()}"' for d in args.winsdk_include) + " /FO $out $in")
+        # (/ignore:4099: Microsoft's libraries name debug files of theirs that nobody has, a warning for each)
+        link_rule = f"  command = lld-link {' '.join(LINK)} /ignore:4099 {libpaths} /OUT:$out /PDB:build/bin/ADVcore.pdb "
     else:
         common = " ".join(COMMON + CHARSET)
         compile_rules = [
@@ -179,7 +183,8 @@ def main() -> int:
     canon.append("build/canon/_layout.obj")
     canon.append("build/canon/_narrow.obj")
     n += ["", f"build {' '.join(canon)}: canon {' '.join(objs)} | tools/canon.py config/symbols.json config/narrow.json",
-          "build build/res/advcore.res: rc game/res/advcore.rc | build/res/advcore.ico",
+          *(["build build/res/advcore.utf8.rc: rcutf8 game/res/advcore.rc | tools/rcutf8.py"] if clang else []),
+          f"build build/res/advcore.res: rc {'build/res/advcore.utf8.rc' if clang else 'game/res/advcore.rc'} | build/res/advcore.ico",
           f"build build/bin/ADVcore.exe | build/ADVcore.map: link {' '.join(canon)} build/res/advcore.res",
           "default build/bin/ADVcore.exe", ""]
     (ROOT / "build.ninja").write_text("\n".join(n), encoding="utf-8")

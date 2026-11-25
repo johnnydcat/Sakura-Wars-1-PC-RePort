@@ -5,8 +5,11 @@
 
 1. checks what installing needs; 2. asks whether the game comes from its DVD or from a folder it is installed in;
 3. asks where, and checks every file of the game against config/files.txt; 4. if the program there is the
-copy-protected one, asks for the xdelta3 patch that unprotects it (and says which); 5. says whether Windows lacks
-anything the port needs, with links; 6. installs. Standard library only (tkinter).
+copy-protected one, asks for the xdelta3 patch that unprotects it (and says which); 5. says how the port's program
+is come by: built here (tools/portbuild.py; the installer's packages bring the compiler), for which Microsoft's
+headers and libraries are downloaded once the player has ticked that Microsoft's licence is accepted, or are taken
+from a folder; 6. says whether Windows lacks anything the port needs, with links; 7. builds and installs.
+Standard library only (tkinter).
 """
 import hashlib
 import os
@@ -21,8 +24,10 @@ from tkinter import filedialog, messagebox, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install  # noqa: E402
+import portbuild  # noqa: E402
 
-STEPS = ("Checks", "Source", "Files", "Program", "Requirements", "Install")
+STEPS = ("Checks", "Source", "Files", "Program", "Build", "Requirements", "Install")
+BUILD, READY, LAST = 4, 5, 6   # the pages that are asked about by number
 OK, BAD, NOTE = "✓", "✗", "•"
 WRAP = 500
 
@@ -40,13 +45,16 @@ class Feed:
     def say(self, text: str) -> None:
         self.messages.put(("say", text))
 
-    def progress(self, done: int, total: int) -> None:
+    def phase(self, text: str) -> None:
+        self.messages.put(("phase", text))
+
+    def progress(self, done: int, total: int, unit: str = "MB") -> None:
         if self.cancel.is_set():
             raise Cancelled
         step = done * 400 // max(total, 1)
         if step != self.last:
             self.last = step
-            self.messages.put(("progress", done, total))
+            self.messages.put(("progress", done, total, unit))
 
 
 class App(tk.Tk):
@@ -59,7 +67,7 @@ class App(tk.Tk):
         self.messages: queue.Queue = queue.Queue()
         self.stop = threading.Event()
         self.busy = False
-        self.on_done = self.on_say = self.on_progress = None
+        self.on_done = self.on_say = self.on_progress = self.on_phase = None
         # what the steps find out
         self.kind = tk.StringVar(value="dvd")
         self.source = tk.StringVar()
@@ -73,6 +81,16 @@ class App(tk.Tk):
         self.page = 0
         for var in (self.source, self.dest, self.in_place):
             var.trace_add("write", lambda *_: self.forget_check())
+        # how the port's program is come by: "prebuilt" (a checkout's build/bin/ADVcore.exe), "build" (built here,
+        # in the last step) or "none" (no compiler: the game's files only)
+        self.can_build, self.compiler = portbuild.can_build()
+        self.plan = ("prebuilt" if install.PORT.exists() and portbuild.package() is None else
+                     "build" if self.can_build else "none")
+        self.sdk_from = tk.StringVar(value="download" if portbuild.has_xwin() else "folder")
+        self.accepted = tk.BooleanVar(value=False)   # Microsoft's licence: the player's tick, never set here
+        self.sdk_folder = tk.StringVar()
+        for var in (self.sdk_from, self.accepted, self.sdk_folder):
+            var.trace_add("write", lambda *_: self.build_changed())
 
         style = ttk.Style(self)
         base = ("Segoe UI", 10) if os.name == "nt" else ("TkDefaultFont", 10)
@@ -114,11 +132,11 @@ class App(tk.Tk):
             child.destroy()
         for n, label in enumerate(self.step_labels):
             label.configure(style="Now.TLabel" if n == page else "Step.TLabel")
-        self.next_button.configure(text="Install" if page == 4 else "Close" if page == 5 else "Next", state="normal")
-        self.back_button.configure(state="normal" if 0 < page < 5 else "disabled")
+        self.next_button.configure(text="Install" if page == READY else "Close" if page == LAST else "Next", state="normal")
+        self.back_button.configure(state="normal" if 0 < page < LAST else "disabled")
         self.cancel_button.configure(state="normal")
-        (self.page_checks, self.page_source, self.page_files, self.page_program, self.page_requirements,
-         self.page_install)[page]()
+        (self.page_checks, self.page_source, self.page_files, self.page_program, self.page_build,
+         self.page_requirements, self.page_install)[page]()
 
     def heading(self, title: str, text: str = "") -> None:
         ttk.Label(self.body, text=title, style="Title.TLabel").pack(anchor="w", pady=(0, 10))
@@ -154,7 +172,7 @@ class App(tk.Tk):
     def next(self) -> None:
         if self.busy:
             return
-        if self.page == 5:
+        if self.page == LAST:
             self.destroy()
         else:
             self.show(self.page + 1)
@@ -172,9 +190,9 @@ class App(tk.Tk):
 
     # ---- work off the window's thread
 
-    def work(self, job, on_done, on_say=None, on_progress=None) -> None:
+    def work(self, job, on_done, on_say=None, on_progress=None, on_phase=None) -> None:
         """Runs job(feed) on a thread; on_done(result, error) is called here when it ends."""
-        self.busy, self.on_done, self.on_say, self.on_progress = True, on_done, on_say, on_progress
+        self.busy, self.on_done, self.on_say, self.on_progress, self.on_phase = True, on_done, on_say, on_progress, on_phase
         self.stop.clear()
         self.next_button.configure(state="disabled")
         self.back_button.configure(state="disabled")
@@ -182,9 +200,9 @@ class App(tk.Tk):
         def run():
             try:
                 self.messages.put(("done", job(Feed(self.messages, self.stop)), None))
-            except Cancelled:
+            except (Cancelled, portbuild.Stopped):
                 self.messages.put(("done", None, "Stopped."))
-            except (install.InstallError, OSError) as e:
+            except (install.InstallError, portbuild.BuildError, OSError) as e:
                 self.messages.put(("done", None, str(e)))
             except Exception as e:   # (shown, not lost with the thread)
                 self.messages.put(("done", None, f"{type(e).__name__}: {e}"))
@@ -197,10 +215,12 @@ class App(tk.Tk):
                 if message[0] == "say" and self.on_say:
                     self.on_say(message[1])
                 elif message[0] == "progress" and self.on_progress:
-                    self.on_progress(message[1], message[2])
+                    self.on_progress(*message[1:])
+                elif message[0] == "phase" and self.on_phase:
+                    self.on_phase(message[1])
                 elif message[0] == "done":
                     self.busy = False
-                    self.back_button.configure(state="normal" if 0 < self.page < 5 else "disabled")
+                    self.back_button.configure(state="normal" if 0 < self.page < LAST else "disabled")
                     self.on_done(message[1], message[2])
         except queue.Empty:
             pass
@@ -224,13 +244,16 @@ class App(tk.Tk):
             rows.append((True, f"The game's file list: {count:,} files", ""))
         except (OSError, ValueError):
             rows.append((False, "The game's file list is missing", f"{install.MANIFEST} can't be read."))
-        if install.PORT.exists():
+        if self.plan == "prebuilt":
             rows.append((True, "The port is built", str(install.PORT)))
+        elif self.plan == "build":
+            rows.append((True, "The port's program is built on this computer, as part of installing",
+                         f"With {self.compiler}."))
         else:
-            rows.append((None, "The port isn't built yet",
+            rows.append((None, "The port isn't built yet, and there is no compiler here to build it with",
                          "You can go on: this sets the game's files up and writes the original program the build "
-                         "needs (ADVcore.original.exe). Build the port, then run this again to put it in."
-                         + ("" if os.name == "nt" else " (The port is built on Windows, with Visual Studio.)")))
+                         "needs (ADVcore.original.exe). Build the port, then run this again to put it in. "
+                         f"(To have it built here: {self.compiler}. The installer's packages bring a compiler.)"))
         for good, title, detail in rows:
             row = ttk.Frame(self.body)
             row.pack(anchor="w", fill="x", pady=3)
@@ -373,7 +396,7 @@ class App(tk.Tk):
             if self.page == 2:
                 self.next_button.configure(state="normal")
 
-        self.work(job, done, on_progress=lambda a, b: self.check_bar.configure(value=a * 1000 // max(b, 1)))
+        self.work(job, done, on_progress=lambda a, b, _unit: self.check_bar.configure(value=a * 1000 // max(b, 1)))
 
     # ---- 4: the original program, and its patch
 
@@ -444,7 +467,75 @@ class App(tk.Tk):
 
         self.work(job, done)
 
-    # ---- 5: what the port needs of Windows
+    # ---- 5: the port's program, which is built here
+
+    def page_build(self) -> None:
+        if self.plan == "prebuilt":
+            self.heading("The port's program")
+            self.text(f"{OK} It is built already, and is installed as it is: {install.PORT}", "Good.TLabel")
+            return
+        if self.plan == "none":
+            self.heading("The port's program")
+            self.text("It isn't built yet, and there is no compiler here to build it with "
+                      f"({self.compiler}). You can go on: the game's files are set up, with the original program "
+                      "the build needs. Build the port (see the README), then run this again to put it in.")
+            return
+        self.heading("Building the port's program")
+        self.text("The port's program is not part of this installer. It is built now, on this computer, from the "
+                  "port's source and your own ADVcore.exe, which takes a few minutes. "
+                  f"The compiler is {self.compiler}.")
+        work = portbuild.work_dir()
+        if not portbuild.sdk_lacks(portbuild.sdk_default()):
+            self.sdk_here = True
+            self.text(f"{OK} Microsoft's headers and libraries, which the build needs, are here from an earlier "
+                      f"run ({portbuild.sdk_default()}). Nothing is downloaded.", "Good.TLabel")
+        else:
+            self.sdk_here = False
+            self.text("The build also needs the headers and libraries of Microsoft's Visual C++ runtime and Windows "
+                      "SDK. They are Microsoft's, are not part of this installer, and come under Microsoft's licence:",
+                      pady=(0, 2))
+            link = ttk.Label(self.body, text=portbuild.LICENCE_NAME, style="Link.TLabel", cursor="hand2")
+            link.pack(anchor="w")
+            link.bind("<Button-1>", lambda _: webbrowser.open(portbuild.LICENCE_URL))
+            self.copyable(portbuild.LICENCE_URL, 1)
+            if portbuild.has_xwin():
+                ttk.Radiobutton(self.body, text="Download them from Microsoft now (about 350 MB, 800 MB on the disk)",
+                                variable=self.sdk_from, value="download").pack(anchor="w")
+                self.accept_box = ttk.Checkbutton(self.body, text="I have read Microsoft's licence terms and accept them",
+                                                  variable=self.accepted)
+                self.accept_box.pack(anchor="w", padx=(22, 0), pady=(0, 4))
+            else:
+                self.accept_box = None
+                self.text("xwin, which downloads them, isn't installed here (https://github.com/Jake-Shadle/xwin).")
+            ttk.Radiobutton(self.body, text="Use a folder that has them already (laid out as xwin does):",
+                            variable=self.sdk_from, value="folder").pack(anchor="w")
+            self.sdk_entry = self.folder_row(self.body, self.sdk_folder, "Microsoft's headers and libraries")
+            self.sdk_result = self.text("", pady=(0, 4))
+        self.text(f"It is built in {work} (about 1 GB with Microsoft's files; you can delete the folder afterwards).",
+                  pady=(4, 0)).configure(foreground="#666666")
+        self.build_changed()
+
+    def build_changed(self) -> None:
+        """The Build page's choices have changed: whether it can go on."""
+        if self.page != BUILD or self.plan != "build" or self.busy:
+            return
+        ready, note = True, ""
+        if not self.sdk_here:
+            download = self.sdk_from.get() == "download"
+            if self.accept_box is not None:
+                self.accept_box.configure(state="normal" if download else "disabled")
+            if download:
+                ready = self.accepted.get()
+            else:
+                folder = self.sdk_folder.get().strip()
+                lacks = portbuild.sdk_lacks(Path(folder)) if folder else ["a folder"]
+                ready = not lacks
+                note = "" if not folder else f"{OK} It has them." if ready else f"{BAD} It has no " + ", ".join(lacks[:3]) + "."
+            if self.sdk_result.winfo_exists():
+                self.sdk_result.configure(text=note, style="Good.TLabel" if ready else "Bad.TLabel")
+        self.next_button.configure(state="normal" if ready else "disabled")
+
+    # ---- 6: what the port needs of Windows
 
     def page_requirements(self) -> None:
         self.heading("What the port needs")
@@ -481,22 +572,29 @@ class App(tk.Tk):
         self.copyable("\n".join(lines), 2 + sum(len(line) > 70 for line in lines))
         does = ["the game's files: " + ("already there" if dest == source else "written if they aren't there yet"),
                 f"{install.ORIGINAL}: the unprotected original program (what the build wants)"]
+        if self.plan == "build":
+            does.insert(0, "the port's program is built first" + (
+                "" if self.sdk_here or self.sdk_from.get() == "folder" else
+                ", after Microsoft's headers and libraries are downloaded (you have accepted their licence)"))
         does.append("ADVcore.exe: the port" + (" (the copy-protected one there is kept as " + install.PROTECTED_NAME + ")"
                                                 if dest == source and self.program[2] == "protected" else "")
-                    if install.PORT.exists() else "the port is not built yet: ADVcore.exe is left out for now")
+                    if self.plan != "none" else "the port is not built yet: ADVcore.exe is left out for now")
         self.text("\n".join(f"{NOTE} {line}" for line in does))
 
-    # ---- 6: installing
+    # ---- 7: building and installing
 
     def page_install(self) -> None:
         source, dest = self.folders()
         kind = self.kind.get()
-        self.heading("Installing")
+        plan = self.plan
+        accepted = plan == "build" and not self.sdk_here and self.sdk_from.get() == "download" and self.accepted.get()
+        sdk = Path(self.sdk_folder.get().strip()).resolve() if plan == "build" and not self.sdk_here and self.sdk_from.get() == "folder" else None
+        self.heading("Building and installing" if plan == "build" else "Installing")
         self.install_bar = ttk.Progressbar(self.body, maximum=1000)
         self.install_bar.pack(fill="x", pady=(0, 4))
         self.install_status = self.text("", pady=(0, 6))
-        self.log = tk.Text(self.body, height=7, width=74, font=self.mono, relief="solid", borderwidth=1, wrap="word",
-                           padx=6, pady=4, state="disabled")
+        self.log = tk.Text(self.body, height=11 if plan == "build" else 7, width=74, font=self.mono, relief="solid",
+                           borderwidth=1, wrap="word", padx=6, pady=4, state="disabled")
         self.log.pack(anchor="w", fill="x", pady=(0, 8))
         self.after_install = ttk.Frame(self.body)
         self.after_install.pack(anchor="w", fill="x")
@@ -507,11 +605,22 @@ class App(tk.Tk):
             self.log.see("end")
             self.log.configure(state="disabled")
 
-        def progress(done, total):
+        def phase(text):
+            self.phase_text = text
+            self.install_bar.configure(value=0)
+            self.install_status.configure(text=text)
+            say(text)
+
+        def progress(done, total, unit):
             self.install_bar.configure(value=done * 1000 // max(total, 1))
-            self.install_status.configure(text=f"{done / (1 << 20):,.0f} of {total / (1 << 20):,.0f} MB")
+            self.install_status.configure(text=self.phase_text + (
+                f": {done / (1 << 20):,.0f} of {total / (1 << 20):,.0f} MB" if unit == "MB" else f": step {done} of {total}"))
 
         def job(feed):
+            port = install.PORT
+            if plan == "build":
+                port = portbuild.build(self.unprotected, feed, accepted, sdk)
+            feed.phase("Installing the game's files")
             dest.mkdir(parents=True, exist_ok=True)
             if kind == "dvd":
                 install.copy_dvd(source, dest, False, feed)
@@ -519,14 +628,14 @@ class App(tk.Tk):
                 install.copy_installed(source, dest, False, feed)
             else:
                 feed.say("Data: already here")
-            return install.finish(dest, self.unprotected, install.PORT, feed)
+            return install.finish(dest, self.unprotected, port, feed)
 
         def done(result, error):
             self.cancel_button.configure(state="disabled" if not error else "normal")
             if error:
                 self.install_status.configure(text=f"{error}\nWhat was written stays; go back and install again to go on from there.",
                                               style="Bad.TLabel")
-                self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(4)))
+                self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(READY)))
                 self.next_button.configure(state="normal")
                 return
             self.installed = True
@@ -550,8 +659,24 @@ class App(tk.Tk):
             else:
                 ttk.Button(buttons, text="Open the folder", command=lambda: subprocess.Popen(["xdg-open", str(dest)])).pack(side="left")
             buttons.pack(anchor="w")
+            if plan == "build":
+                work = portbuild.work_dir()
+                note = ttk.Label(self.after_install, wraplength=WRAP, justify="left", foreground="#666666",
+                                 text=f"The compiler's and the build's files are kept in {work} (about 1 GB), so that "
+                                      "installing again is quick. They are not needed to play.")
+                note.pack(anchor="w", pady=(8, 2))
 
-        self.work(job, done, on_say=say, on_progress=progress)
+                def delete():
+                    import shutil
+                    remove.configure(state="disabled")
+                    self.update_idletasks()
+                    shutil.rmtree(work, ignore_errors=True)
+                    note.configure(text=f"Deleted {work}." if not work.exists() else f"Not all of {work} could be deleted.")
+                remove = ttk.Button(self.after_install, text="Delete them", command=delete)
+                remove.pack(anchor="w")
+
+        self.phase_text = ""
+        self.work(job, done, on_say=say, on_progress=progress, on_phase=phase)
 
 
 def main() -> int:
