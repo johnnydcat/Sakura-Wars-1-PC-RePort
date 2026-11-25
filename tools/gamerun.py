@@ -2,7 +2,7 @@
 """Run the built game under a debugger: says where it crashed, takes pictures of its window, presses keys.
 
     python tools/gamerun.py [--dir FOLDER] [--seconds N] [--shot SECONDS:FILE.png ...] [--key SECONDS:NAME ...]
-                            [--click SECONDS:X,Y ...] [--pad SECONDS:BUTTON[:HOLD] ...]
+                            [--click SECONDS:X,Y ...] [--pad SECONDS:BUTTON[:HOLD] ...] [--wiggle FROM:TO ...]
                             [--exe build/bin/ADVcore.exe] [--map build/ADVcore.map]
                             [--quiet] [-- the game's own arguments ...]
 
@@ -11,7 +11,8 @@ exception and the call stack, each address named from the linker's map (the game
 The game's debug output (OutputDebugString) is printed as it comes, unless --quiet. --shot saves a picture of the
 game's screen (the port writes it: 640x480, exact) that many seconds after the start; --key presses a key then (enter, esc, space, up, down, left, right,
 tab, f1...f12, a letter or a digit), --click clicks the left button at a point of the game's 640x480 screen,
---pad presses a game pad's button (a b x y lb rb lt rt start back up down left right) for HOLD seconds (0.12).
+--pad presses a game pad's button (a b x y lb rb lt rt start back up down left right) for HOLD seconds (0.12),
+--wiggle moves the cursor in a circle, a hundred times a second, between two times.
 The keys and clicks go to the game alone, as messages
 to its window (the port's own test input): nothing is typed into other programs, and the game needn't be in
 front. After --seconds (20 by default) the game is closed. Exit status: 0 it ran until closed, 1 it crashed or ended by
@@ -209,6 +210,7 @@ def main() -> int:
     parser.add_argument("--key", action="append", default=[])
     parser.add_argument("--click", action="append", default=[])
     parser.add_argument("--pad", action="append", default=[])
+    parser.add_argument("--wiggle", action="append", default=[])
     parser.add_argument("--peek", action="append", default=[], help="SECONDS:NAME[+OFFSET] prints 4 bytes of the game's global")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--stack", action="append", default=[], help="SECONDS: prints the main thread's call stack then")
@@ -229,6 +231,11 @@ def main() -> int:
             sys.exit(f"gamerun.py: no key called {name}: " + " ".join(KEYS))
         events.append((float(t), "keydown", KEYS[name.lower()]))
         events.append((float(t) + 0.12, "keyup", KEYS[name.lower()]))
+    for item in args.wiggle:
+        import math
+        start, _, end = item.partition(":")
+        for n in range(int((float(end) - float(start)) * 100)):
+            events.append((float(start) + n / 100, "move", (int(320 + 200 * math.cos(n / 30)), int(240 + 150 * math.sin(n / 30)))))
     for item in args.pad:
         t, name, hold = (item.split(":") + ["0.12"])[:3]
         if name.lower() not in PAD:
@@ -314,7 +321,7 @@ def main() -> int:
             for text in message_boxes(pid):
                 print(f"[{now:5.1f}s] MESSAGE BOX: {text}", flush=True)
             k32.TerminateProcess(process, 0)
-        if not k32.WaitForDebugEvent(event, 50):
+        if not k32.WaitForDebugEvent(event, 5 if events and events[0][0] - (time.monotonic() - start) < 0.05 else 50):
             continue
         code, _, tid = struct.unpack_from("<III", event, 0)
         status = DBG_CONTINUE

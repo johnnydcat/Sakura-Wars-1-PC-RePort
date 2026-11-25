@@ -137,7 +137,7 @@ int x=GetCursorX(),y=GetCursorY();
 switch(s->state){
 case 0: if(!g_cursorSprites)g_cursorSprites=LoadSpriteSet("sakura1\\system\\icon\\point.spr");HideSystemCursor();++s->state;return;
 case 1: if(g_cursorHandle)StopAnime(&g_cursorHandle);g_cursorHandle=PlayAnime(g_cursorSprites,0,x,y,1,2,1);++s->state;return;
-case 2: if(g_cursorHandle)MoveAnimeEx(g_cursorHandle,x,y,0);return;
+case 2: if(g_cursorHandle){int GetLastCursorX(...),GetLastCursorY(...);MoveAnimeEx(g_cursorHandle,x,y,x!=GetLastCursorX()||y!=GetLastCursorY());}return;   /* PORT: the game moves the cursor without asking for its plane to be drawn again (0 here), so it showed in its new place only when something else on the screen changed: a few times a second while a message waits or on the title's menu. Drawn again whenever it has moved */
 case 3: task->proc=0;StopAnime(&g_cursorHandle);SetRedraw(14,1);ShowSystemCursor();
 }
 }

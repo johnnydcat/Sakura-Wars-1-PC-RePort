@@ -29,6 +29,7 @@ The game's source in `game/` is the decompilation's, compiled as it is. Everythi
 | Install | A registry key under `HKEY_LOCAL_MACHINE`, or it won't start | None: it runs from the folder the game's data is in |
 | Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
 | Debug menu and trace | Compiled out of the release | Back, with `-debug` |
+| Cursor | Moved every frame but drawn again only when something else on the screen changed: about 10 times a second on a still screen (the title's menu, a message waiting) | Drawn again whenever it has moved: 60 times a second |
 
 Sound still goes through DirectSound and the Windows audio codecs, as in the original. The port keeps a silent
 buffer playing so that the sound device stays started: starting it takes Windows about half a second, in which the

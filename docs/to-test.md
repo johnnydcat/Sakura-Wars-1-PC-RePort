@@ -57,6 +57,10 @@ as the original has it unless it can go wrong.
   them: the Browse dialogs, Cancel and its questions, Back and forth between steps, and the last page's Play and
   Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
   (its links), and an installed game with the copy-protected program set up in place.
+- The cursor (`MouseCursorSeq`, 2026-11-24): it is now drawn again whenever it has moved. Measured with a test's
+  cursor moved in circles: the title's menu and a waiting message went from about 10 pictures a second to 60.
+  To look at by hand: that it feels right, and that nothing else flickers or slows where the cursor moves
+  (the theatre on foot, battles, the minigames, which have cursors of their own and were not changed).
 - A game pad in the hand (`port/dinput.cpp`). Only a test's pretended presses were tried (`gamerun.py --pad`: A
   starts a game and goes through messages, down and the triggers register). To try: an XInput pad's buttons and
   both its directional pad and left stick; plugging it in and out while the game runs; the options' pad
