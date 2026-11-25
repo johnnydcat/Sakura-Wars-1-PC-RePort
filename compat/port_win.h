@@ -37,7 +37,7 @@ int WINAPI Port_lstrcmpA(LPCSTR, LPCSTR);
 int WINAPI Port_lstrcmpiA(LPCSTR, LPCSTR);
 
 
-/* files: with -english, a file of the game folder's ENGLISH folder stands in for the game's own (port/english.cpp) */
+/* files: with -english, a file of the game folder's ENGLISH folder stands in for the game's own (port/english_assets.cpp) */
 HANDLE WINAPI Port_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 
 #ifdef __cplusplus

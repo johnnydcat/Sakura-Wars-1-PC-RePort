@@ -69,7 +69,7 @@ struct Player {
     HWAVEOUT sound = 0;
     WAVEHDR blocks[SOUND_BLOCKS];
     short* samples = 0;
-    PortSubtitles* subtitles = 0;          /* -english: the movie's, if it has any (port/english.cpp) */
+    PortSubtitles* subtitles = 0;          /* -english: the movie's, if it has any (port/english_assets.cpp) */
     IDirectDraw* ddraw = 0;
     IDirectDrawSurface* titled = 0;        /* the frame at its size on the screen, with the subtitle on it */
     int titledWidth = 0, titledHeight = 0;

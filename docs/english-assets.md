@@ -9,7 +9,7 @@ tools below read your own copies and write to a folder of yours outside it.
 Start the port with `-english` (`PortOptions::english`). Then:
 
 - a file the game opens to read is taken from the game folder's `ENGLISH` folder if it is there, by the same
-  relative path (`ENGLISH\SAKURA1\TITLE\TITLE1.SPR` for `SAKURA1\TITLE\TITLE1.SPR`). This is in `port/english.cpp`:
+  relative path (`ENGLISH\SAKURA1\TITLE\TITLE1.SPR` for `SAKURA1\TITLE\TITLE1.SPR`). This is in `port/english_assets.cpp`:
   the game's file access (`FileOpenPath`, `FileExistsPath` in `game/src/text_00414130.cpp`) calls `CreateFile`, which
   `compat/port_win.h` gives to `Port_CreateFileA`. `game/` is not changed. Nothing is written under `ENGLISH`, and
   without `-english` nothing is looked for there.

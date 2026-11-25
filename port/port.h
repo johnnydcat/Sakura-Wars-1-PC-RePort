@@ -22,7 +22,7 @@ struct PortOptions {
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
     int english;      /* the English patch: files of the game folder's ENGLISH folder stand in for the game's own,
-                         and the movies get subtitles (port/english.cpp) */
+                         and the movies get subtitles (port/english_assets.cpp) */
 };
 extern PortOptions g_port;
 
@@ -50,7 +50,7 @@ void PortInputFocusLost();
 void PortSetTestCursor(int x, int y);
 bool PortTestCursor(POINT* at);
 
-/* the English patch (port/english.cpp) */
+/* the English patch (port/english_assets.cpp) */
 bool PortEnglishPath(const char* path, char* out, int size);   /* the ENGLISH folder's file for a file of the game's, if there is one */
 struct PortSubtitles;
 PortSubtitles* PortSubtitlesOpen(const char* moviePath);        /* ENGLISH\MOVIE\<name>.srt; 0: none */
