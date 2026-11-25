@@ -24,7 +24,7 @@ The game's source in `game/` is the decompilation's, compiled as it is. Everythi
 | Compiler | Visual C++ 6.0 | Visual Studio 2017 or newer (x86), static runtime: no redistributable needed |
 | Display | DirectDraw, exclusive full screen, 640x480, 16 bits | `port/ddraw.cpp`: the DirectDraw the game uses, in software, shown in an ordinary window of any size; Alt+Enter for a borderless full screen |
 | Text | Shift-JIS strings through the system's code page | `port/win.cpp`: converted from code page 932 explicitly, so it reads right on any system |
-| Input | DirectInput 7, reading keys even when another program has the focus | `port/dinput.cpp`: from the game window's own messages |
+| Input | DirectInput 7, reading keys even when another program has the focus; the first joystick found at the start | `port/dinput.cpp`: from the game window's own messages; a game pad through XInput (or Windows' joystick interface), plugged in at any time |
 | Movies | DirectShow (MPEG-1), with a renderer built on the DirectShow base classes | `port/movie.cpp`: [pl_mpeg](https://github.com/phoboslab/pl_mpeg) (MIT, in `third_party/`) |
 | Install | A registry key under `HKEY_LOCAL_MACHINE`, or it won't start | None: it runs from the folder the game's data is in |
 | Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
@@ -93,7 +93,7 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`; `tools/install.py` does it), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log]
 ```
 
 | Option | |
@@ -108,8 +108,23 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-stage N` | starts in battle N (0 to 26) |
 | `-var N=V` | with `-scene` or `-stage`: sets the story's variable N to V first; repeat it for several. Battle 12 needs its units' health from the battle before: `-stage 12 -var 15=100 -var 25=100 -var 35=100 -var 45=100 -var 55=100 -var 65=100 -var 75=100` |
 | `-mute` | no sound |
+| `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
 | `-background` | the game keeps running while another window is active |
 | `-log` | writes the trace to `port.log` in the game's folder |
+
+### Game pads
+
+A pad can be plugged in at any time. An XInput pad (Xbox and the like) is used if one is connected, else the
+first joystick Windows lists, its buttons in their own order. The directional pad and the left stick move the
+cursor, as the arrow keys do. An XInput pad's buttons, with the game's own default configuration:
+
+| Button | |
+|---|---|
+| A, X | OK |
+| B | cancel (held: the cursor moves faster) |
+| LT, RT | skip |
+| Start | the menu |
+| Y, LB, RB, Back | nothing until given a command in the options' pad configuration (kept in `SAVE\key.dat`) |
 
 ### Keys the port adds
 
@@ -129,7 +144,8 @@ options, map and attack tests, "defeat all enemies", movie and sound tests, and 
 
 `tools/gamerun.py` runs the build under a debugger. On a crash it prints the exception and the call stack with
 names from the linker's map. It can take exact pictures of the game's screen and press keys or click, through
-messages only the game sees (nothing is typed into other programs, and the game needn't be in front):
+messages only the game sees (nothing is typed into other programs, and the game needn't be in front; `--pad` presses
+a game pad's buttons the same way):
 
 ```
 python tools/gamerun.py --seconds 40 --key 6:tab --shot 8:out/menu.png -- -debug
@@ -186,7 +202,7 @@ objects before the link:
   started without its story). The 39 places the compiler says a variable may be used unset (C4701 and C4703)
   are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
   could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
-- **Game pads**: none yet (the original took the first DirectInput joystick).
+- **Game pads**: tried only with a test's pretended button presses, not yet with a pad in the hand.
 - **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
   and GDI text still do.
 - **An English translation.**

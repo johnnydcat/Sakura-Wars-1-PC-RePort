@@ -430,6 +430,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         else if (wparam == 2) PortMouseButton(value, other != 0, true);
         else if (wparam == 3) PortSetTestCursor(value, other);
         else if (wparam == 4) SavePicture("port_shot.bmp");
+        else if (wparam == 5) PortPadButton(value, other != 0);
         return 0;
     }
     switch (message) {
@@ -471,6 +472,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         break;
     case WM_KILLFOCUS:
         PortInputFocusLost();
+        break;
+    case WM_DEVICECHANGE:
+        PortPadChanged();
         break;
     case WM_ACTIVATEAPP:
         if (!wparam && g_port.background) return 0;   /* (the game stops while it isn't the active program) */

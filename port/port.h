@@ -19,6 +19,7 @@ struct PortOptions {
     int vars[64][2];  /* -var N=V: the story's variables to set before -scene or -stage starts */
     int varCount;
     int background;   /* the game goes on when its window isn't the active one */
+    int nopad;        /* no game pad is read */
 };
 extern PortOptions g_port;
 
@@ -33,9 +34,15 @@ void PortLog(const char* format, ...);    /* to port.log beside the program, whe
    buttons 0..2; `test`: from a test's messages, kept apart from the user's */
 #define PORT_INPUT_MESSAGE L"SW1PortInput"   /* wParam 1: key, lParam scan | down << 16; 2: button, lParam n | down << 16;
                                                 3: the cursor, lParam x | y << 16 (the game's 640x480 screen);
-                                                4: writes the game's screen to port_shot.bmp in the game's folder */
+                                                4: writes the game's screen to port_shot.bmp in the game's folder;
+                                                5: a game pad's button, lParam n | down << 16 (0..9 the buttons,
+                                                PORT_PAD_UP.. up, down, left, right) */
 void PortKey(int scan, bool down, bool test);
 void PortMouseButton(int button, bool down, bool test);
+#define PORT_PAD_UP 10
+#define PORT_PAD_COUNT 14
+void PortPadButton(int button, bool down);   /* a test's pad, beside the real one */
+void PortPadChanged();                       /* a device was plugged in or taken out: look for pads again */
 void PortInputFocusLost();
 void PortSetTestCursor(int x, int y);
 bool PortTestCursor(POINT* at);

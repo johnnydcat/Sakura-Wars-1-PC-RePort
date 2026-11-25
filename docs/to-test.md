@@ -57,3 +57,9 @@ as the original has it unless it can go wrong.
   them: the Browse dialogs, Cancel and its questions, Back and forth between steps, and the last page's Play and
   Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
   (its links), and an installed game with the copy-protected program set up in place.
+- A game pad in the hand (`port/dinput.cpp`). Only a test's pretended presses were tried (`gamerun.py --pad`: A
+  starts a game and goes through messages, down and the triggers register). To try: an XInput pad's buttons and
+  both its directional pad and left stick; plugging it in and out while the game runs; the options' pad
+  configuration; a pad that isn't XInput (its buttons come in its own order). On the machine this was written
+  on Windows lists a joystick 1 ("Microsoft PC-joystick driver") with no pad known to be plugged in: if the
+  cursor ever drifts by itself, that device is why, and `-nopad` turns the pad off.
