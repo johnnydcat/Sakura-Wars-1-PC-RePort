@@ -69,6 +69,10 @@ struct Player {
     HWAVEOUT sound = 0;
     WAVEHDR blocks[SOUND_BLOCKS];
     short* samples = 0;
+    PortSubtitles* subtitles = 0;          /* -english: the movie's, if it has any (port/english.cpp) */
+    IDirectDraw* ddraw = 0;
+    IDirectDrawSurface* titled = 0;        /* the frame at its size on the screen, with the subtitle on it */
+    int titledWidth = 0, titledHeight = 0;
 
     void Draw(plm_frame_t* picture)
     {
@@ -89,8 +93,37 @@ struct Player {
                       s_cropBottom > 0 ? height - s_cropBottom : height };
         RECT to = { s_x, s_y, s_x + s_width, s_y + s_height };
         MovieFrameNotify(2);
-        screen->Blt(&to, frame, &from, DDBLT_WAIT, 0);
+        if (subtitles && Subtitled(&to, &from, picture->time)) screen->Blt(&to, titled, 0, DDBLT_WAIT, 0);
+        else screen->Blt(&to, frame, &from, DDBLT_WAIT, 0);
         MovieFrameNotify(3);
+    }
+    /* The frame stretched to its size on the screen, on a surface of that size (`titled`), and the subtitle of
+       the moment drawn on that: the text is in the screen's pixels, not the movie's, and the screen gets both at
+       once. */
+    bool Subtitled(const RECT* to, RECT* from, double seconds)
+    {
+        int w = to->right - to->left, h = to->bottom - to->top;
+        if (w <= 0 || h <= 0) return false;
+        DDSURFACEDESC desc;
+        if (!titled || titledWidth != w || titledHeight != h) {
+            if (titled) titled->Release();
+            titled = 0;
+            memset(&desc, 0, sizeof(desc));
+            desc.dwSize = sizeof(desc);
+            desc.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
+            desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
+            desc.dwWidth = titledWidth = w;
+            desc.dwHeight = titledHeight = h;
+            if (ddraw->CreateSurface(&desc, &titled, 0) != DD_OK) { titled = 0; return false; }
+        }
+        RECT all = { 0, 0, w, h };
+        if (titled->Blt(&all, frame, from, DDBLT_WAIT, 0) != DD_OK) return false;
+        memset(&desc, 0, sizeof(desc));
+        desc.dwSize = sizeof(desc);
+        if (titled->Lock(0, &desc, DDLOCK_WAIT, 0) != DD_OK) return false;
+        PortSubtitlesDraw(subtitles, seconds, desc.lpSurface, desc.lPitch, &all);
+        titled->Unlock(0);
+        return true;
     }
     void Play(plm_samples_t* heard)
     {
@@ -135,8 +168,9 @@ struct Player {
         return 0;
     }
 
-    bool Open(const char* path, IDirectDraw* ddraw, IDirectDrawSurface* surface, int (*each)())
+    bool Open(const char* path, IDirectDraw* draw, IDirectDrawSurface* surface, int (*each)())
     {
+        ddraw = draw;
         movie = plm_create_with_filename(path);
         if (!movie) { PortLog("movie: can't open %s\n", path); return false; }
         if (!plm_probe(movie, 5000 * 1024) || !plm_get_width(movie)) { PortLog("movie: %s has no MPEG-1 video\n", path); return false; }
@@ -173,6 +207,7 @@ struct Player {
         }
         if (!sound) plm_set_audio_enabled(movie, 0);
         PortLog("movie: %s, %dx%d, %.1f seconds\n", path, width, height, position.duration);
+        subtitles = PortSubtitlesOpen(path);
         thread = CreateThread(0, 0, Run, this, 0, 0);
         return thread != 0;
     }
@@ -195,7 +230,9 @@ struct Player {
             waveOutClose(sound);
         }
         if (frame) frame->Release();
+        if (titled) titled->Release();
         if (movie) plm_destroy(movie);
+        PortSubtitlesClose(subtitles);
         free(samples);
         free(rgb);
     }

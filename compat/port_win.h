@@ -36,6 +36,10 @@ LRESULT WINAPI Port_DefWindowProcA(HWND, UINT, WPARAM, LPARAM);
 int WINAPI Port_lstrcmpA(LPCSTR, LPCSTR);
 int WINAPI Port_lstrcmpiA(LPCSTR, LPCSTR);
 
+
+/* files: with -english, a file of the game folder's ENGLISH folder stands in for the game's own (port/english.cpp) */
+HANDLE WINAPI Port_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+
 #ifdef __cplusplus
 }
 #endif
@@ -75,7 +79,11 @@ int WINAPI Port_lstrcmpiA(LPCSTR, LPCSTR);
 #define lstrcmpA Port_lstrcmpA
 #undef lstrcmpiA
 #define lstrcmpiA Port_lstrcmpiA
+#undef CreateFileA
+#define CreateFileA Port_CreateFileA
 /* the generic names the game's code also uses */
+#undef CreateFile
+#define CreateFile Port_CreateFileA
 #undef lstrcmp
 #define lstrcmp Port_lstrcmpA
 #undef lstrcmpi

@@ -21,6 +21,8 @@ struct PortOptions {
     int background;   /* the game goes on when its window isn't the active one */
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
+    int english;      /* the English patch: files of the game folder's ENGLISH folder stand in for the game's own,
+                         and the movies get subtitles (port/english.cpp) */
 };
 extern PortOptions g_port;
 
@@ -47,6 +49,13 @@ void PortPadChanged();                       /* a device was plugged in or taken
 void PortInputFocusLost();
 void PortSetTestCursor(int x, int y);
 bool PortTestCursor(POINT* at);
+
+/* the English patch (port/english.cpp) */
+bool PortEnglishPath(const char* path, char* out, int size);   /* the ENGLISH folder's file for a file of the game's, if there is one */
+struct PortSubtitles;
+PortSubtitles* PortSubtitlesOpen(const char* moviePath);        /* ENGLISH\MOVIE\<name>.srt; 0: none */
+void PortSubtitlesClose(PortSubtitles* subtitles);
+void PortSubtitlesDraw(PortSubtitles* subtitles, double seconds, void* pixels, int pitch, const RECT* area);
 
 /* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
 const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);
