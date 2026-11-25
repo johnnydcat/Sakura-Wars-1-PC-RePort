@@ -16,6 +16,20 @@ byte). clang-cl refuses a few of its habits. Where it does, this compiles a copy
 - a string given to a `void*` parameter: the parameter is made `const void*`.
 - inline assembly clang's assembler reads differently (PATCHES below).
 
+And where the file is compiled optimised, the game's data is named another way (one_object below): the source
+defines a global with whatever type suited the decompilation (`short D_00AF5DA0[1]`) and its code reaches past
+it on purpose, into what the original program had next (48 bytes of menus, from that one short). To clang's
+optimiser a global is an object with the size its type says, apart from every other global, and it reasons from
+both: of the six stores `((SlgSubMenu*)&D_00AF5DA0)[n].count = ...` only the last was kept (it "overwrites the
+whole object", so the ones before are dead), and a read of one global is not expected to change by a store that
+runs over from its neighbour. No flag turns that off. So the file is compiled in two steps, through LLVM's
+assembly, and in between every use of a game global in the code becomes its distance from the start of the
+original program's data: `port_gdata_z + 0x5A3DA0` for D_00AF5DA0. The three bases (the original's constants,
+its initialised data, its zero data: tools/canon.py puts each where the game's data starts in the linked program)
+are declared without a size, `extern char port_gdata_z[]`, so the optimiser sees what the original program had:
+three blocks of memory, and addresses in them. What it then works out from two addresses (that they are apart,
+which is lower) is so, because the data is laid out as the original's (tools/layout.py checks it).
+
 Standard library only.
 """
 import json
@@ -23,6 +37,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import canon   # (what address a symbol stands for, and where the original program's data starts)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "clang"
@@ -290,6 +307,65 @@ class Fixer:
         return False
 
 
+GLOBAL = r'@(?:"[^"]*"|[-\w$.]+)'   # a global's name in LLVM assembly (a quoted one has no quote in it: \22)
+
+
+def one_object(ll: str) -> tuple[str, int]:
+    """LLVM assembly (not yet optimised) -> the same, its functions naming the game's globals by their place in
+    the original program's data (the top of this file says why), and how many globals that was.
+
+    Only the code changes: a global's definition stays as it is (tools/canon.py lays it out by its name), and so
+    do the addresses in other globals' initial values. Which symbol is the game's data, and at what address, is
+    canon.py's to say (key_of: `D_XXXXXXXX`, or a name config/symbols.json has for one); canon.py also checks, for
+    each address used this way, that the game's data is really laid out there."""
+    info = json.loads((ROOT / "config" / "symbols.json").read_text(encoding="utf-8"))
+    real = {v.encode(): k.encode() for k, v in info["names"].items()}
+    lines = ll.split("\n")
+    place, bases, static = {}, set(), []
+    for line in lines:
+        m = re.match(r"(%s) = (.*?)\b(?:global|constant) " % GLOBAL, line)
+        if not m or "thread_local" in m.group(2) or "dllimport" in m.group(2):
+            continue
+        name = m.group(1)[1:].strip('"')
+        # (\01 in front: a name the compiler is not to decorate)
+        raw = re.sub(r"\\([0-9A-Fa-f]{2})", lambda c: chr(int(c.group(1), 16)), name).lstrip("\x01").encode("latin-1")
+        key = canon.key_of(raw, real)
+        if key is None or not key.startswith(b"D_"):
+            continue
+        address = int(key[2:], 16)
+        for origin, end, base in canon.BASES:
+            if origin <= address < end:
+                place[m.group(1)] = f"getelementptr (i8, ptr @{base}, i32 {address - origin})"
+                bases.add(base)
+                if re.match(r"(?:internal|private)\b", m.group(2)):
+                    static.append(m.group(1))
+    if not place:
+        return ll, 0
+    inside = False
+    for n, line in enumerate(lines):
+        if inside:
+            if line == "}":
+                inside = False
+            elif "@" in line:
+                lines[n] = re.sub(GLOBAL, lambda use: place.get(use.group(), use.group()), line)
+        elif line.startswith("define "):
+            inside = True
+    for base in sorted(bases):
+        lines.append(f"@{base} = external dso_local global [0 x i8]")
+    if static:
+        # a global of this file alone, which the code now names no more: kept all the same (it is the data)
+        if any(line.startswith("@llvm.used ") for line in lines):
+            raise ValueError("the file has an @llvm.used of its own")
+        lines.append("@llvm.used = appending global [%d x ptr] [%s], section \"llvm.metadata\""
+                     % (len(static), ", ".join("ptr " + name for name in static)))
+    return "\n".join(lines), len(place)
+
+
+def optimised(arguments: list[str]) -> bool:
+    level = [a for a in arguments if re.fullmatch(r"/O[d12x]", a)]
+    return bool(level) and level[-1] != "/Od"
+
+
 def main() -> int:
     obj, source, compiler, *arguments = sys.argv[1:]
     source = Path(source)
@@ -340,7 +416,26 @@ def main() -> int:
     else:
         print(f"clangcc.py: {source.name}: still errors after 200 rewrites")
         return 1
-    done = subprocess.run([compiler, *arguments, f"-I{source.parent}", f"/Fo{obj}", str(use)],
+    if not optimised(arguments):
+        done = subprocess.run([compiler, *arguments, f"-I{source.parent}", f"/Fo{obj}", str(use)],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        sys.stdout.write(done.stdout)
+        return done.returncode
+    # optimised: to LLVM's assembly as the compiler's front end leaves it, the game's globals renamed in it
+    # (one_object), and from that to the object
+    OUT.mkdir(parents=True, exist_ok=True)
+    first, second = OUT / (source.stem + ".0.ll"), OUT / (source.stem + ".ll")
+    done = subprocess.run([compiler, *arguments, f"-I{source.parent}", "-Xclang", "-disable-llvm-passes",
+                           "-Xclang", "-emit-llvm", f"/Fo{first}", str(use)],
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    sys.stdout.write(done.stdout)
+    if done.returncode:
+        return done.returncode
+    text, count = one_object(first.read_bytes().decode("latin-1"))
+    second.write_bytes(text.encode("latin-1"))
+    first.unlink()
+    done = subprocess.run([compiler, *(a for a in arguments if a != "/showIncludes"), "-Wno-unused-command-line-argument",
+                           f"/Fo{obj}", str(second)],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     sys.stdout.write(done.stdout)
     return done.returncode
