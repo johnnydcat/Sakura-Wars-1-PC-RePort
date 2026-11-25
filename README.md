@@ -152,8 +152,8 @@ and your PC game, into an `ENGLISH` folder in the game's folder:
 python tools/english.py --pc C:\Games\Sakura1 --saturn-jp PATH\TO\JAPANESE\DISCS --saturn-en PATH\TO\TRANSLATED\DISCS
 ```
 
-`docs/english.md` has what is covered (98% of the story's messages; pictures with text and the movies are
-not) and the formats.
+`docs/english.md` has what is covered (98% of the story's and the battles' messages; the menus' strings are a
+list for you to fill in; pictures with text and the movies are not) and the formats.
 
 ### Game pads
 

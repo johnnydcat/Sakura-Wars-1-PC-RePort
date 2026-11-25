@@ -2,7 +2,7 @@
 """Makes the port's English data from your own files: the PC game and the Saturn discs of the fan translation.
 
     python tools/english.py --pc GAME --saturn-jp DISCS --saturn-en DISCS [--out FOLDER] [--extra FILE ...]
-                            [--report FILE] [--ids FILE]
+                            [--strings FILE ...] [--report FILE] [--ids FILE]
 
 GAME is the PC game's folder (with MACRO, SAKURA2 ...). DISCS is a folder holding the Saturn version's disc images
 (the data track of each disc, `Track 01.iso`, looked for in its sub-folders), or one image: --saturn-jp the
@@ -13,7 +13,10 @@ It writes FOLDER (by default GAME\\ENGLISH), which the port reads when started w
 
     ENGLISH\\MACRO\\SSSSTBL.BIN            a scene's messages (docs/english.md has the format)
     ENGLISH\\SAKURA2\\MACRO\\MnnMES.BIN     a battle's or a minigame's
-    ENGLISH\\STRINGS.TXT                  the program's own strings
+    ENGLISH\\STRINGS.TXT                  the program's own strings (menus, save screens, the minigames' talk):
+                                         a list to fill in, the Saturn translation has no text for them. What
+                                         is filled in is kept when this is run again; --strings FILE takes
+                                         English from another such file.
 
 --extra FILE gives translations of your own, for the lines the translation doesn't have or to replace its (UTF-8):
 
@@ -353,6 +356,133 @@ def build_scenes(args, jp, en, stats, report, left):
     return scenes, wide
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The program's own strings
+
+DEBUG_SOURCES = ("text_0040D410.cpp",)   # the debug menu's: left as they are
+
+
+def unescape(literal):
+    """A C string literal's inside -> its bytes."""
+    out = bytearray()
+    i = 0
+    while i < len(literal):
+        c = literal[i]
+        if c != 0x5C:
+            out.append(c)
+            i += 1
+            continue
+        i += 1
+        c = literal[i:i + 1]
+        if c in b"01234567":
+            end = i
+            while end < i + 3 and literal[end:end + 1] in (b"0", b"1", b"2", b"3", b"4", b"5", b"6", b"7") and literal[end:end + 1]:
+                end += 1
+            out.append(int(literal[i:end], 8) & 255)
+            i = end
+        elif c == b"x":
+            end = i + 1
+            while end < i + 3 and literal[end:end + 1] and literal[end:end + 1] in b"0123456789abcdefABCDEF":
+                end += 1
+            out.append(int(literal[i + 1:end], 16))
+            i = end
+        else:
+            out += {b"n": b"\n", b"r": b"\r", b"t": b"\t"}.get(c, c)
+            i += 1
+    return bytes(out)
+
+
+def program_strings(source):
+    """The Japanese string literals of the game's source (game/src), in their order: [(file, text)]."""
+    import re
+    literal = re.compile(rb'"((?:[^"\\\n]|\\.)*)"')
+    out, seen = [], set()
+    for file in sorted(os.listdir(source)):
+        if not file.endswith(".cpp") or file in DEBUG_SOURCES:
+            continue
+        for line in open(os.path.join(source, file), "rb").read().split(b"\n"):
+            if line.lstrip().startswith(b"/*") or b"lfFaceName" in line:
+                continue
+            for found in literal.finditer(line):
+                data = unescape(found.group(1))
+                if not any(c >= 0x80 for c in data) or data in seen:
+                    continue
+                try:
+                    text = data.decode("cp932")
+                except UnicodeDecodeError:
+                    continue
+                seen.add(data)
+                out.append((file, text))
+    return out
+
+
+def strings_escape(text):
+    return text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
+
+def strings_unescape(text):
+    out, i = [], 0
+    while i < len(text):
+        if text[i] == "\\" and i + 1 < len(text):
+            out.append({"n": "\n", "r": "\r", "t": "\t"}.get(text[i + 1], text[i + 1]))
+            i += 2
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def read_strings(path):
+    """{japanese: english} of a STRINGS.TXT (the format is in port/english.cpp and docs/english.md)."""
+    out, japanese = {}, None
+    if not os.path.isfile(path):
+        return out
+    for raw in open(path, encoding="utf-8-sig"):
+        line = raw.rstrip("\r\n")
+        if not line[:1] in ("[", "=") or "]" not in line:
+            continue
+        inside = strings_unescape(line[line.index("[") + 1:line.rindex("]")])
+        if line[0] == "[":
+            japanese = inside
+        elif japanese is not None:
+            if inside:
+                out[japanese] = inside
+            japanese = None
+    return out
+
+
+def build_strings(args):
+    """ENGLISH\\STRINGS.TXT: every Japanese string of the program with its English, where one is known (from the
+    file as it is, and from --strings files); the others with an empty English, to be filled in."""
+    source = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "src")
+    path = os.path.join(args.out, "STRINGS.TXT")
+    known = read_strings(path)
+    for extra in args.strings or []:
+        known.update(read_strings(extra))
+    strings = program_strings(source)
+    os.makedirs(args.out, exist_ok=True)
+    done = 0
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# The program's own strings: [Japanese] and, on the next line, =[English]. The text is what stands between\n"
+                "# the first [ and the last ]; \\n is a new line (\\r, \\t likewise), \\\\ a backslash. An empty =[] leaves the Japanese.\n"
+                "# The game places a string by its Japanese length, 12 pixels a byte (a Japanese character is two): an\n"
+                "# English text of as many letters as the Japanese has bytes stands where it stood.\n"
+                "# tools/english.py writes this file again keeping what you filled in.\n")
+        last = None
+        for file, text in strings:
+            if file != last:
+                f.write("\n# %s\n" % file)
+                last = file
+            english = known.pop(text, "")
+            done += bool(english)
+            f.write("[%s]\n=[%s]\n" % (strings_escape(text), strings_escape(english)))
+        if known:
+            f.write("\n# not strings of the program's source (kept: the port takes any text drawn)\n")
+            for text, english in known.items():
+                f.write("[%s]\n=[%s]\n" % (strings_escape(text), strings_escape(english)))
+    log("Program strings: %d, in English: %d (%s)" % (len(strings), done, path))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--pc", required=True, help="the PC game's folder")
@@ -360,6 +490,7 @@ def main():
     parser.add_argument("--saturn-en", required=True, help="the translated Saturn discs (a folder, or an image)")
     parser.add_argument("--out", help="where the English data goes (default: GAME\\ENGLISH)")
     parser.add_argument("--extra", action="append", help="a file of translations of your own")
+    parser.add_argument("--strings", action="append", help="a STRINGS.TXT of your own to take English from")
     parser.add_argument("--report", help="write every message's match here, with its text")
     parser.add_argument("--ids", help="list the messages left in Japanese here (scene, number, why)")
     args = parser.parse_args()
@@ -395,6 +526,7 @@ def main():
                     "# (part: a piece of a longer Saturn line; longer: a Saturn line with more added; pc-only: none like it)\n")
             for scene, id, how in left:
                 f.write("%s %d %s\n" % (scene, id, how))
+    build_strings(args)
     log("written to %s" % args.out)
 
 

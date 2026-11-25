@@ -54,6 +54,7 @@ bool PortTestCursor(POINT* at);
 int PortEnglishFont(HDC dc);
 DWORD PortEnglishExtent(const char* text, int count, int line);
 void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line, int rise);
+const wchar_t* PortEnglishString(const char* text, int count, int* length);   /* the English for one of the program's strings, or 0 */
 
 /* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
 const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);

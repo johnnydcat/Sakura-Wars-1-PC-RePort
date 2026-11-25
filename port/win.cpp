@@ -37,6 +37,13 @@ const wchar_t* PortWide(const char* text, int count, int* length)
     return text ? out : 0;
 }
 
+/* A text the game draws, in UTF-16: its English if -english has one for it (port/english.cpp), else as it is. */
+static const wchar_t* Drawn(const char* text, int count, int* length)
+{
+    const wchar_t* english = PortEnglishString(text, count, length);
+    return english ? english : PortWide(text, count, length);
+}
+
 extern "C" {
 
 LSTATUS WINAPI Port_RegOpenKeyExA(HKEY root, LPCSTR path, DWORD options, REGSAM access, PHKEY out)
@@ -234,7 +241,7 @@ LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, in
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return PortEnglishExtent(text, count, line); }
-    const wchar_t* wide = PortWide(text, count, &length);
+    const wchar_t* wide = Drawn(text, count, &length);
     int height = StandIn(dc, &shift);
     if (!height) return TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin);
     int mode = OwnBackground(dc, x, y, LOWORD(GetTabbedTextExtentW(dc, wide, length, tabs, stops)), height);
@@ -247,7 +254,7 @@ DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs,
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) return PortEnglishExtent(text, count, line);
-    const wchar_t* wide = PortWide(text, count, &length);
+    const wchar_t* wide = Drawn(text, count, &length);
     int height = StandIn(dc, &shift);
     DWORD size = GetTabbedTextExtentW(dc, wide, length, tabs, stops);
     return height ? MAKELONG(LOWORD(size), height) : size;   /* (the game steps down a line by this height) */
@@ -257,7 +264,7 @@ BOOL WINAPI Port_TextOutA(HDC dc, int x, int y, LPCSTR text, int count)
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return TRUE; }
-    const wchar_t* wide = PortWide(text, count, &length);
+    const wchar_t* wide = Drawn(text, count, &length);
     int height = StandIn(dc, &shift);
     if (!height) return TextOutW(dc, x, y, wide, length);
     SIZE size = { 0, 0 };

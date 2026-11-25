@@ -69,6 +69,37 @@ changed); they are matched like the story's, all together.
 | **in English** | **3,746 (99.5%)** |
 | **left in Japanese** | **19** (9 of them in M13) |
 
+### The program's own strings (menus, the save screens, the minigames' talk): a list to fill in
+
+The PC program has 610 Japanese strings in its source, 514 outside the debug menu: the option menu and its key
+names (about 170), the extras' titles (110), the save and load screens (48), the status words, and the talk of
+three minigames, which is in the program and not in a message table (about 200).
+
+The Saturn translation has **no text** to take most of them from. The Saturn program does not hold these strings
+as Shift-JIS (one of 495 is found in its files), and the translated program files hold next to no English
+text: `SAKURA` 1 new string, `SLG.BIN` and `0SLG.BIN` none, each `WKLnn.BIN` 6 or 7. Its menus are pictures and
+tiles, redrawn. Only two minigames have English strings in their programs (`MINICOOK.BIN` 98, `HANAMAIN.BIN` 49),
+in a text encoding of their own on the Japanese side that was not worked out.
+
+So for these the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 514 strings with an empty English
+to fill in. The port draws any text that is exactly one of them as its English. What is filled in is kept when
+the tool runs again, and `--strings FILE` takes English from another file of the format:
+
+```
+[the Japanese string]
+=[the English one]
+```
+
+The text is what stands between the first `[` and the last `]`, so that spaces at its ends show (the game
+centres its labels with them); `\n` is a new line (`\r`, `\t` likewise), `\\` a backslash; an empty `=[]`
+leaves the Japanese. The game places a string by its Japanese length, 12 pixels a byte, a Japanese character
+being two: an English text of as many letters as the Japanese has bytes stands where it stood. Strings the
+program builds from pieces (`%s` and the like) are drawn as built, and are found only if the whole is listed.
+The file is UTF-8 and can hold any language the font has.
+
+Many labels are not text at all but pictures (the battle's commands, the title's menu, most headings): those
+belong with the other pictures.
+
 The speaker's name: the tables have none. The field after a message's voice, which looks like a name's offset,
 is its lip timing (`a i u e o n`, a `.` between characters), in both versions; the speaker is the face shown.
 
@@ -131,7 +162,14 @@ because the game takes its text two bytes at a time.
 
 ## In the port
 
-`port/english.cpp` (tables, fonts, drawing) and the text functions of `port/win.cpp`. The game's source has
+`port/english.cpp` (tables, fonts, drawing, the strings) and the text functions of `port/win.cpp`, which ask it
+for the English of each text they are given. The game's source has
 six lines for it, each marked `PORT:`: the two places a message table is loaded and the one a message is found
 (`text_00424140.cpp`), the font of a message's characters (`text_00401000.cpp`), and a choice's text and font
 (`text_00422800.cpp`, `text_0041B880.cpp`). Without `-english` each of them does what it did.
+
+## What is left in Japanese
+
+`docs/english-untranslated.txt` lists the 647 messages without English by scene (or battle file) and number,
+with the reason (`part`, `longer`, `pc-only`, as in the tables above); it is what `--ids` writes. Their text is
+in your own `--report`. `--extra` takes translations for them.

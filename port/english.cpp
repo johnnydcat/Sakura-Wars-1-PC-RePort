@@ -196,3 +196,100 @@ void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line,
     }
     if (mode == OPAQUE) SetBkMode(dc, OPAQUE);
 }
+
+/* The program's own strings (menus, the save screens, the minigames' talk): ENGLISH\STRINGS.TXT gives an English
+   text for a Japanese one, and whatever the game draws that is exactly such a string is drawn as its English
+   (port/win.cpp asks here before it converts a text). The file is UTF-8, a pair of lines for a string:
+
+       [the Japanese string]
+       =[the English one]
+
+   The text is what stands between the first [ and the last ] (so that spaces at its ends show: the game centres
+   with them), \n in it a new line (\r and \t likewise) and \\ a backslash. Other lines, and a pair with nothing in its English, are
+   passed over. The game reckons a string's place from its Japanese text, 12 pixels a byte: an English text of as
+   many letters as the Japanese has bytes stands where it stood. */
+struct String {
+    char* japanese;      /* code page 932, as the game has it */
+    int bytes;
+    wchar_t* english;
+    int length;
+};
+static String* s_strings;
+static int s_stringCount;
+static bool s_stringsRead;
+
+static wchar_t* Bracketed(const char* line, const char* end, int* length)
+{
+    const char* open = (const char*)memchr(line, '[', end - line);
+    const char* close = end;
+    while (close > line && close[-1] != ']') --close;
+    if (!open || close - 1 <= open) return 0;
+    ++open; --close;
+    wchar_t* wide = (wchar_t*)malloc((close - open + 1) * sizeof(wchar_t));
+    int n = MultiByteToWideChar(CP_UTF8, 0, open, (int)(close - open), wide, (int)(close - open));
+    int out = 0;
+    for (int i = 0; i < n; ++i) {
+        if (wide[i] == L'\\' && i + 1 < n) { ++i; wide[out++] = wide[i] == L'n' ? L'\n' : wide[i] == L'r' ? L'\r' : wide[i] == L't' ? L'\t' : wide[i]; }
+        else wide[out++] = wide[i];
+    }
+    wide[out] = 0;
+    *length = out;
+    return wide;
+}
+
+static int __cdecl CompareStrings(const void* a, const void* b)
+{
+    const String* x = (const String*)a; const String* y = (const String*)b;
+    int r = memcmp(x->japanese, y->japanese, x->bytes < y->bytes ? x->bytes : y->bytes);
+    return r ? r : x->bytes - y->bytes;
+}
+
+static void ReadStrings()
+{
+    s_stringsRead = true;
+    unsigned size = 0;
+    char* data = (char*)ReadFile("ENGLISH\\STRINGS.TXT", &size);
+    if (!data) { PortLog("English: no ENGLISH\\STRINGS.TXT\n"); return; }
+    int lines = 1;
+    for (unsigned i = 0; i < size; ++i) if (data[i] == '\n') ++lines;
+    s_strings = (String*)calloc(lines / 2 + 1, sizeof(String));
+    wchar_t* japanese = 0;
+    int japaneseLength = 0;
+    for (char* line = data; line < data + size; ) {
+        char* end = (char*)memchr(line, '\n', data + size - line);
+        if (!end) end = data + size;
+        char* stop = end;
+        if (stop > line && stop[-1] == '\r') --stop;
+        if (*line == '[') { free(japanese); japanese = Bracketed(line, stop, &japaneseLength); }
+        else if (*line == '=' && japanese) {
+            int length = 0;
+            wchar_t* english = Bracketed(line, stop, &length);
+            if (english && length) {
+                String* s = &s_strings[s_stringCount++];
+                s->japanese = (char*)malloc(japaneseLength * 2 + 1);
+                s->bytes = WideCharToMultiByte(932, 0, japanese, japaneseLength, s->japanese, japaneseLength * 2, 0, 0);
+                s->english = english; s->length = length;
+            } else free(english);
+            free(japanese); japanese = 0;
+        }
+        line = end + 1;
+    }
+    free(japanese);
+    free(data);
+    qsort(s_strings, s_stringCount, sizeof(String), CompareStrings);
+    PortLog("English: ENGLISH\\STRINGS.TXT, %d strings\n", s_stringCount);
+}
+
+/* The English for a text the game draws (count bytes, -1: to its zero), or 0. */
+const wchar_t* PortEnglishString(const char* text, int count, int* length)
+{
+    if (!g_port.english || !text) return 0;
+    if (!s_stringsRead) ReadStrings();
+    if (!s_stringCount) return 0;
+    String key;
+    key.japanese = (char*)text; key.bytes = count < 0 ? lstrlenA(text) : count;
+    const String* found = (const String*)bsearch(&key, s_strings, s_stringCount, sizeof(String), CompareStrings);
+    if (!found) return 0;
+    if (length) *length = found->length;
+    return found->english;
+}
