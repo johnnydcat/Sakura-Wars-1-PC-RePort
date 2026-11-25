@@ -50,7 +50,10 @@ Round trip (`spr.py roundtrip`): every picture decoded, written to a PNG, read b
 unedited comes out byte-identical always (unchanged pictures keep their bytes). Packed again by force, the files
 made with the usual packer (Okumura's LZSS.C, with a last flag byte even when nothing follows it) come out
 byte-identical too; the rest (the bust-ups of `NC`, and others packed with another program) come out with other
-bytes that unpack to the same pixels.
+bytes that unpack to the same pixels. The run over all 2,059 files (2026-11-25): 1,992 files byte-identical
+after every picture was packed again (66,558 pictures); 66 files (2,613 pictures: 61 of `SAKURA1\NC`, 3 of
+`SAKURA1\SYSTEM`, one each of `BG` and `ICATCH`) with the same pixels from other bytes; 1 file not tried (the one
+of kind 0). No file came out with a pixel changed.
 
 ## The set to redraw (`tools/english_set.py`)
 
