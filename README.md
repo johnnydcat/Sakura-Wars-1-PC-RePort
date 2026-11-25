@@ -53,8 +53,22 @@ ninja
 
 ## Installing
 
-`tools/install.py` sets a game folder up from your own copy, without the DVD's installer (which wants an old
-Windows) and without the registry:
+The installer sets a game folder up from your own copy, without the DVD's installer (which wants an old
+Windows) and without the registry. Double-click `install.cmd` (or run `python tools/install_gui.py`) for the one
+with windows. It goes a step at a time:
+
+1. **Checks**: Python, the patch reader, the game's file list, and whether the port is built yet.
+2. **Source**: the game's DVD, or a folder the game is installed in.
+3. **Files**: where the source is and where the game goes (an installed game can get the port in place, or be
+   copied), then every one of the game's 7,083 files is confirmed against `config/files.txt` (an installation's by
+   their contents; the DVD's as they are read out).
+4. **Program**: if the `ADVcore.exe` found is the copy-protected one, it asks for the xdelta3 patch, naming the one
+   it is known to work with (`sak.xdelta`, its size, MD5 and SHA-256), and checks what the patch makes.
+5. **Requirements**: whether Windows lacks anything the port loads, with links if so (normally nothing: the port
+   has its runtime built in).
+6. **Install**.
+
+`tools/install.py` does the same from the command line:
 
 ```
 python tools/install.py D:\ C:\Games\Sakura1 --xdelta PATH\TO\patch.xdelta
@@ -185,7 +199,8 @@ objects before the link:
   classes), and the ones that put the port's functions in place of Windows'.
 - `config/symbols.json`: the decompilation's name for each address.
 - `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
-  `gamerun.py`), `sync_decomp.py`, and the installer (`install.py`, with `iscab.py` and `vcdiff.py`).
+  `gamerun.py`), `sync_decomp.py`, and the installer (`install.py` and `install_gui.py`, with `iscab.py` and `vcdiff.py`; `config/files.txt` is
+  the list of the game's files they check against).
 - `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
 
 ## License
