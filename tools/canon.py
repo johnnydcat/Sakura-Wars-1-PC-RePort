@@ -34,7 +34,9 @@ several mangled names. The original build resolved every one of them by address;
   a symbol (BASES below), at the front of the padding. Code can name the game's data by its distance from one
   of them instead of by a global's own symbol (tools/clangcc.py does, and says why). Every such address is
   checked here: it must be where the game's data is laid out. One that isn't (a constant the port defines
-  itself, a library's) is given back its own symbol.
+  itself, a library's) is given back its own symbol. Such an object lists the globals it means in a section
+  (REFERENCES) that is only for this and the linker to see their symbols by: it is marked to be left out of the
+  program.
 
 - Narrow results. A function that returns a bool, a char or a short is renamed `_func_X$n`, and `_func_X` becomes
   a stub (OUT_DIR/_narrow.obj, linked too) that calls it and widens its result to 32 bits: the game's callers,
@@ -63,6 +65,8 @@ DATA_END = 0x552000      # where the original program's initialised data ends an
 BASES = ((0x51B000, 0x529000, "port_gdata_r"), (0x529000, DATA_END, "port_gdata_d"), (DATA_END, 0xB32000, "port_gdata_z"))
 GROUPS = (b".rdata", b".data", b".bss")   # the section each of them is here, in BASES' order
 DIR32 = 0x06
+REFERENCES = b".pgnames"   # a section that only names symbols (tools/clangcc.py): not linked in
+REMOVE = 0x800             # (IMAGE_SCN_LNK_REMOVE)
 LAYOUT = "_layout.obj"   # the padding between the game's globals, written beside the objects
 NARROW = "_narrow.obj"   # the stubs that widen the results of functions returning less than 32 bits
 # a C++ function's return type in its mangled name (a free function, a method, a static method)
@@ -217,6 +221,14 @@ class Obj:
                 where, symbol, kind = struct.unpack_from("<IIH", self.head, relocs + 10 * i)
                 yield relocs + 10 * i + 4, raw + where, symbol, kind
 
+    def leave_out(self, section: bytes) -> None:
+        """The sections of that name are marked as not part of the linked program."""
+        for n in range(self.nsec):
+            at = 20 + 40 * n
+            if bytes(self.head[at:at + 8]).rstrip(b"\0") == section:
+                flags, = struct.unpack_from("<I", self.head, at + 36)
+                struct.pack_into("<I", self.head, at + 36, flags | REMOVE)
+
     def name_ref(self, new: bytes) -> bytes:
         if len(new) <= 8:
             return new.ljust(8, b"\0")
@@ -349,6 +361,7 @@ def main() -> int:
                  for span in spans if span[0] == name}
         if not bases:
             continue
+        obj.leave_out(REFERENCES)
         own: dict[bytes, int] = {}
         for at, where, symbol, kind in obj.relocations():
             if symbol not in bases:

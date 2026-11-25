@@ -317,11 +317,16 @@ def one_object(ll: str) -> tuple[str, int]:
     Only the code changes: a global's definition stays as it is (tools/canon.py lays it out by its name), and so
     do the addresses in other globals' initial values. Which symbol is the game's data, and at what address, is
     canon.py's to say (key_of: `D_XXXXXXXX`, or a name config/symbols.json has for one); canon.py also checks, for
-    each address used this way, that the game's data is really laid out there."""
+    each address used this way, that the game's data is really laid out there.
+
+    The globals renamed are listed, by their symbols, in a table of their addresses in a section of its own
+    (canon.REFERENCES), which canon.py marks as not for the linked program. It is there so that the object still
+    names each of them: a global of this file alone that the code no longer names is kept (it is the data), and
+    one that nothing defines is still found missing by canon.py and by the linker, not read from the padding."""
     info = json.loads((ROOT / "config" / "symbols.json").read_text(encoding="utf-8"))
     real = {v.encode(): k.encode() for k, v in info["names"].items()}
     lines = ll.split("\n")
-    place, bases, static = {}, set(), []
+    place, bases = {}, set()
     for line in lines:
         m = re.match(r"(%s) = (.*?)\b(?:global|constant) " % GLOBAL, line)
         if not m or "thread_local" in m.group(2) or "dllimport" in m.group(2):
@@ -337,8 +342,6 @@ def one_object(ll: str) -> tuple[str, int]:
             if origin <= address < end:
                 place[m.group(1)] = f"getelementptr (i8, ptr @{base}, i32 {address - origin})"
                 bases.add(base)
-                if re.match(r"(?:internal|private)\b", m.group(2)):
-                    static.append(m.group(1))
     if not place:
         return ll, 0
     inside = False
@@ -352,12 +355,11 @@ def one_object(ll: str) -> tuple[str, int]:
             inside = True
     for base in sorted(bases):
         lines.append(f"@{base} = external dso_local global [0 x i8]")
-    if static:
-        # a global of this file alone, which the code now names no more: kept all the same (it is the data)
-        if any(line.startswith("@llvm.used ") for line in lines):
-            raise ValueError("the file has an @llvm.used of its own")
-        lines.append("@llvm.used = appending global [%d x ptr] [%s], section \"llvm.metadata\""
-                     % (len(static), ", ".join("ptr " + name for name in static)))
+    if any(line.startswith("@llvm.used ") for line in lines):
+        raise ValueError("the file has an @llvm.used of its own")
+    lines.append("@port_gdata_names = private constant [%d x ptr] [%s], section \"%s\", align 4"
+                 % (len(place), ", ".join("ptr " + name for name in sorted(place)), canon.REFERENCES.decode()))
+    lines.append("@llvm.used = appending global [1 x ptr] [ptr @port_gdata_names], section \"llvm.metadata\"")
     return "\n".join(lines), len(place)
 
 
