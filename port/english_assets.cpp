@@ -1,13 +1,13 @@
 /* The English patch's files (-english): pictures redrawn, and the movies' subtitles.
 
    - Replacement files. The game's folder may have an ENGLISH folder that mirrors it: ENGLISH\SAKURA1\TITLE\TITLE1.SPR
-     stands in for SAKURA1\TITLE\TITLE1.SPR. Every file the game opens to read goes through CreateFile
+     stands in for SAKURA1\TITLE\TITLE1.SPR. The pictures and the data the game reads go through CreateFile (its sounds, opened with mmioOpen, do not)
      (text_00414130.cpp's FileOpenPath and FileExistsPath; compat/port_win.h gives them Port_CreateFileA): with
      English on, a relative path is looked for under ENGLISH first. Nothing is ever written there, and with English
      off nothing is looked for. tools/spr.py makes the .SPR files.
    - Subtitles. ENGLISH\MOVIE\MOVIE000.srt (SubRip, UTF-8) goes with MOVIE\MOVIE000.MPG: port/movie.cpp asks for the
      text at each frame's time and has it drawn over the frame, at the bottom of the movie's part of the screen.
-     tools/saturn_subs.py makes the .srt files. */
+     tools/saturn_film.py makes the .srt files. */
 #define PORT_NO_REDIRECT
 #include <windows.h>
 #include <stdio.h>
@@ -85,11 +85,13 @@ PortSubtitles* PortSubtitlesOpen(const char* moviePath)
     fseek(file, 0, SEEK_END);
     long size = ftell(file);
     fseek(file, 0, SEEK_SET);
-    char* text = (char*)malloc(size + 2);
+    char* text = size >= 0 && size < 16 * 1024 * 1024 ? (char*)malloc(size + 2) : 0;
     size = text ? (long)fread(text, 1, size, file) : 0;
     fclose(file);
     if (!text) return 0;
     text[size] = '\n'; text[size + 1] = 0;
+    /* (a zero inside would end the text before its last line's end: a file saved as UTF-16 has them) */
+    for (long i = 0; i < size; ++i) if (!text[i]) text[i] = ' ';
 
     PortSubtitles* subs = new PortSubtitles;
     int room = 0;
@@ -125,10 +127,13 @@ PortSubtitles* PortSubtitlesOpen(const char* moviePath)
         *out = 0;
         if (subs->count == room) {
             room = room ? room * 2 : 64;
-            subs->cues = (Cue*)realloc(subs->cues, room * sizeof(Cue));
+            Cue* more = (Cue*)realloc(subs->cues, room * sizeof(Cue));
+            if (!more) break;
+            subs->cues = more;
         }
         int length = MultiByteToWideChar(CP_UTF8, 0, body, -1, 0, 0);
         wchar_t* wide = (wchar_t*)malloc((length + 1) * sizeof(wchar_t));
+        if (!wide) break;
         MultiByteToWideChar(CP_UTF8, 0, body, -1, wide, length + 1);
         Cue cue = { from, to, wide };
         subs->cues[subs->count++] = cue;

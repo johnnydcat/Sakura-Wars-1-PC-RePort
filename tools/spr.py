@@ -715,6 +715,10 @@ def command_encode(args) -> int:
 
 def command_build(args) -> int:
     work, out = Path(args.work), Path(args.out)
+    # OUT is the folder of replacements (GAME\ENGLISH), never the game's own: files are written and removed there
+    if any((out / name).exists() for name in ("SAKURA1", "SAKURA2", "SAKURA3", "ADVcore.exe")) and out.name.upper() != "ENGLISH":
+        print(f"ERROR {out} looks like the game's own folder: give its ENGLISH folder ({out / 'ENGLISH'})")
+        return 1
     built = same = 0
     for path in sorted(work.rglob("*.json")):
         try:

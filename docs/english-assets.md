@@ -12,7 +12,8 @@ Start the port with `-english` (`PortOptions::english`). Then:
   relative path (`ENGLISH\SAKURA1\TITLE\TITLE1.SPR` for `SAKURA1\TITLE\TITLE1.SPR`). This is in `port/english_assets.cpp`:
   the game's file access (`FileOpenPath`, `FileExistsPath` in `game/src/text_00414130.cpp`) calls `CreateFile`, which
   `compat/port_win.h` gives to `Port_CreateFileA`. `game/` is not changed. Nothing is written under `ENGLISH`, and
-  without `-english` nothing is looked for there.
+  without `-english` nothing is looked for there. Not replaced this way: the sounds (the game opens them with `mmioOpen`),
+  and a file opened by a full path.
 - a movie `MOVIE\MOVIEnnn.MPG` is subtitled from `ENGLISH\MOVIE\MOVIEnnn.srt` (SubRip, UTF-8) if it is there:
   `port/movie.cpp` stretches the frame to its size on the screen on a surface of its own, has the text of the
   moment drawn on it (white, edged in black, centred at the bottom, wrapped to the movie's width), and puts that

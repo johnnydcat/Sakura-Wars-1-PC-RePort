@@ -158,6 +158,10 @@ def main() -> int:
             png = target / (source.stem + ".png")
             sidecar_path = target / (source.stem + ".json")
             edited = False
+            if png.exists() and not sidecar_path.exists():
+                # (without its .json there is no telling whether the picture was edited: it is not written over)
+                print(f"left alone: {png} has no {sidecar_path.name} beside it; remove the picture to have it made again")
+                continue
             if png.exists() and sidecar_path.exists() and not args.keep:
                 try:
                     _, changed, _ = spr.encode(sidecar_path)

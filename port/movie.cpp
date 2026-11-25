@@ -172,7 +172,14 @@ struct Player {
     {
         ddraw = draw;
         char english[MAX_PATH];     /* -english: the ENGLISH folder's movie of that name, if there is one */
-        if (PortEnglishPath(path, english, MAX_PATH)) movie = plm_create_with_filename(english);
+        if (PortEnglishPath(path, english, MAX_PATH)) {
+            movie = plm_create_with_filename(english);
+            if (movie && (!plm_probe(movie, 5000 * 1024) || !plm_get_width(movie))) {
+                PortLog("movie: %s has no MPEG-1 video: the game's own is played\n", english);
+                plm_destroy(movie);
+                movie = 0;
+            }
+        }
         if (!movie) movie = plm_create_with_filename(path);
         if (!movie) { PortLog("movie: can't open %s\n", path); return false; }
         if (!plm_probe(movie, 5000 * 1024) || !plm_get_width(movie)) { PortLog("movie: %s has no MPEG-1 video\n", path); return false; }
