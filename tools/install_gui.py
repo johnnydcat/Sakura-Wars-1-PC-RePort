@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The installer in windows: tools/install.py's steps, one at a time.
 
-    python tools/install_gui.py        (or double-click install.cmd)
+    python tools/install_gui.py        (or run install.ps1)
 
 1. checks what installing needs; 2. asks whether the game comes from its DVD or from a folder it is installed in;
 3. asks where, and checks every file of the game against config/files.txt; 4. if the program there is the

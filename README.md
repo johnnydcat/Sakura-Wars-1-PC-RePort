@@ -54,7 +54,7 @@ ninja
 ## Installing
 
 The installer sets a game folder up from your own copy, without the DVD's installer (which wants an old
-Windows) and without the registry. Double-click `install.cmd` (or run `python tools/install_gui.py`) for the one
+Windows) and without the registry. Run `install.ps1` (right-click, Run with PowerShell; or `python tools/install_gui.py`) for the one
 with windows. It goes a step at a time:
 
 1. **Checks**: Python, the patch reader, the game's file list, and whether the port is built yet.
