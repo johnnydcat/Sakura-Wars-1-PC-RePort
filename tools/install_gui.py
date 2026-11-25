@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The installer in windows: tools/install.py's steps, one at a time.
 
-    python tools/install_gui.py        (or run install.ps1)
+    python tools/install_gui.py        (or run install.ps1; on Linux install.sh)
 
 1. checks what installing needs; 2. asks whether the game comes from its DVD or from a folder it is installed in;
 3. asks where, and checks every file of the game against config/files.txt; 4. if the program there is the
@@ -229,7 +229,8 @@ class App(tk.Tk):
         else:
             rows.append((None, "The port isn't built yet",
                          "You can go on: this sets the game's files up and writes the original program the build "
-                         "needs (ADVcore.original.exe). Build the port, then run this again to put it in."))
+                         "needs (ADVcore.original.exe). Build the port, then run this again to put it in."
+                         + ("" if os.name == "nt" else " (The port is built on Windows, with Visual Studio.)")))
         for good, title, detail in rows:
             row = ttk.Frame(self.body)
             row.pack(anchor="w", fill="x", pady=3)
@@ -449,13 +450,18 @@ class App(tk.Tk):
         self.heading("What the port needs")
         needs = install.requirements(install.PORT)
         lacking = [(name, link) for name, there, link in needs if not there]
-        if not lacking:
+        if not lacking and os.name != "nt":
+            self.text(f"{OK} Nothing to install. Here the port is played with Wine, and its text is drawn with a "
+                      "Japanese font of the system; both are there:", "Good.TLabel")
+            self.text(", ".join(name for name, _, _ in needs), pady=(0, 14)).configure(foreground="#666666")
+        elif not lacking:
             self.text(f"{OK} Nothing to install. The port has its C++ runtime, its DirectDraw, its DirectInput and its "
                       "movie decoder built in; the rest is what Windows comes with, and it is all here:", "Good.TLabel")
             self.text(", ".join(name for name, _, _ in needs), pady=(0, 14)).configure(foreground="#666666")
         else:
-            self.text("Windows lacks some of what the port's program loads. Install these, then go on (or go on and "
-                      "install them before you play):", "Bad.TLabel")
+            self.text(("Windows lacks some of what the port's program loads." if os.name == "nt" else
+                       "The port is a Windows program: here it is played with Wine, and its text needs a Japanese font.")
+                      + " Install these, then go on (or go on and install them before you play):", "Bad.TLabel")
             shown = set()
             for name, link in lacking:
                 row = ttk.Frame(self.body)
@@ -529,7 +535,8 @@ class App(tk.Tk):
             buttons = ttk.Frame(self.after_install)
             if result:
                 self.install_status.configure(text=f"{OK} Installed. The game is ready in {dest}.", style="Good.TLabel")
-                ttk.Button(buttons, text="Play", command=lambda: subprocess.Popen([str(dest / "ADVcore.exe")], cwd=dest)).pack(side="left", padx=(0, 8))
+                play = [str(dest / "ADVcore.exe")] if os.name == "nt" else [str(dest / install.LAUNCHER)]
+                ttk.Button(buttons, text="Play", command=lambda: subprocess.Popen(play, cwd=dest)).pack(side="left", padx=(0, 8))
             else:
                 self.install_status.configure(
                     text=f"{OK} The game's files are in {dest}. The port isn't built yet: build it with the original "
@@ -540,6 +547,8 @@ class App(tk.Tk):
                 box.pack(anchor="w", pady=(0, 8))
             if os.name == "nt":
                 ttk.Button(buttons, text="Open the folder", command=lambda: os.startfile(dest)).pack(side="left")
+            else:
+                ttk.Button(buttons, text="Open the folder", command=lambda: subprocess.Popen(["xdg-open", str(dest)])).pack(side="left")
             buttons.pack(anchor="w")
 
         self.work(job, done, on_say=say, on_progress=progress)

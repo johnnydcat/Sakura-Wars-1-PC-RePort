@@ -141,6 +141,24 @@ The game's own, from its development: six pages (Shift + Left/Right changes the 
 the value, Enter runs the item). Among them: start any script or battle by number, the minigames, the endings, the
 options, map and attack tests, "defeat all enemies", movie and sound tests, and the lists of sprites and tasks.
 
+## Linux
+
+The port is a Windows program and runs with [Wine](https://www.winehq.org/); the original needed a locale and a
+DirectDraw workaround there too, the port doesn't. Tried with Wine 10 on Ubuntu 26.04 (under WSL): the opening,
+the title, a new game, a battle's opening, text, the game pad's and the mouse's input, an install on a
+case-sensitive disk. Sound decodes without error but was not listened to there.
+
+- Needs: Wine with its 32-bit part, and a Japanese font for the game's text (Wine draws it with the system's).
+  On Debian and Ubuntu: `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine
+  wine32:i386 fonts-ipafont-gothic`. For the installer's windows also `python3-tk`.
+- Install as on Windows: `./install.sh` (the windows) or `python3 tools/install.py SOURCE FOLDER`. The
+  Requirements step checks for Wine and the font. Besides the programs it writes `sakura1.sh` into the game's
+  folder: `./sakura1.sh [options]` starts the game (`wine ADVcore.exe`, from that folder).
+- The port's program itself comes from a build on Windows (`build/bin/ADVcore.exe`).
+- `tools/portsend.cpp` is a small Windows program that sends a running port the test input `gamerun.py` sends
+  (keys, pad buttons, clicks, a picture of the screen), for tests under Wine, where `gamerun.py` (a Windows
+  debugger) doesn't run.
+
 ## Testing
 
 `tools/gamerun.py` runs the build under a debugger. On a crash it prints the exception and the call stack with
@@ -204,8 +222,10 @@ objects before the link:
   are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
   could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
 - **Game pads**: tried only with a test's pretended button presses, not yet with a pad in the hand.
-- **Linux**: not yet. The display, input and movie layers no longer need DirectX; sound (DirectSound), the window
-  and GDI text still do.
+- **Linux**: played with Wine (see [Linux](#linux)), not a program of Linux's own, and not built there: the
+  build needs Visual Studio. A native one would mean compiling the decompilation's source, which is written for
+  Visual C++ and 32-bit Windows, with another compiler, and replacing the window, GDI text, DirectSound and the
+  Windows audio codecs.
 - **An English translation.**
 
 ## Layout

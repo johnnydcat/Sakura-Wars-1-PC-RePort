@@ -19,6 +19,9 @@ which then gets only the programs. What it does:
   ADVcore.original.exe: what tools/configure.py wants as --orig.
 - the port: build/bin/ADVcore.exe (or --port EXE), if it is built, is copied to FOLDER as ADVcore.exe.
 
+It runs on Linux as well, where the port is played with Wine: there it also writes sakura1.sh into FOLDER, which
+starts the game.
+
 Nothing is written to the registry, and nothing to SOURCE. Standard library only.
 """
 import argparse
@@ -47,6 +50,7 @@ PATCH_MD5 = "321ff4d8ca7c0b1c89caa12339981d99"
 PATCH_SHA256 = "085a3ee3f9b160df56c942992935dd18a4c7bad5e01007bdb6a52b60c99192ba"
 DATA = ("MACRO", "MOVIE", "SAKURA1", "SAKURA2", "SAKURA3")
 ORIGINAL = "ADVcore.original.exe"
+LAUNCHER = "sakura1.sh"   # (not on Windows) starts the port with Wine
 PROTECTED_NAME = "ADVcore.protected.exe"
 PIECE = 1 << 20
 
@@ -119,9 +123,12 @@ def kind_of(source: Path) -> str | None:
 
 
 def find_dvds() -> list[Path]:
-    """The drives that hold the game's DVD (Windows)."""
+    """The drives (elsewhere: the mounted discs) that hold the game's DVD."""
     if os.name != "nt":
-        return []
+        found = []
+        for pattern in ("/media/*", "/media/*/*", "/run/media/*/*", "/mnt/*", "/Volumes/*"):
+            found += [p for p in sorted(Path("/").glob(pattern[1:])) if kind_of(p) == "dvd" and child(p, "Sakura1")]
+        return found
     import ctypes
     ctypes.windll.kernel32.SetErrorMode(1)   # no "there is no disk in the drive" box
     mask = ctypes.windll.kernel32.GetLogicalDrives()
@@ -340,6 +347,12 @@ def finish(dest: Path, program: bytes, port: Path, ui) -> bool:
         ui.say(f"Kept the copy-protected program as {dest / PROTECTED_NAME}")
     write(there, built)
     ui.say(f"Wrote {there} (the port, from {port})")
+    if os.name != "nt":
+        launcher = dest / LAUNCHER
+        launcher.write_text('#!/bin/sh\n# Starts the port with Wine; options as ADVcore.exe takes them (-fullscreen, -scale N ...).\n'
+                            'cd "$(dirname "$0")" && exec wine ADVcore.exe "$@"\n', encoding="utf-8", newline="\n")
+        launcher.chmod(0o755)
+        ui.say(f"Wrote {launcher} (starts it with Wine)")
     return True
 
 
@@ -368,7 +381,17 @@ def imports(program: Path) -> list[str]:
 def requirements(port: Path) -> list[tuple[str, bool, tuple[str, str] | None]]:
     """What the port's program needs of the system: (file, whether Windows has it, (name, link) of what brings
     it if known). The port links its C++ runtime in and brings its own DirectDraw, DirectInput and movie
-    decoder, so this is what Windows itself comes with."""
+    decoder, so this is what Windows itself comes with. Elsewhere the port runs with Wine: Wine, and a Japanese
+    font for the game's text (Wine draws it with what the system has)."""
+    if os.name != "nt":
+        fonts = ""
+        if shutil.which("fc-list"):
+            import subprocess
+            fonts = subprocess.run(["fc-list", ":lang=ja", "family"], capture_output=True, text=True).stdout.strip()
+        return [("Wine", shutil.which("wine") is not None,
+                 ("Wine, with its 32-bit part (Debian and Ubuntu: the packages wine and wine32:i386)", "https://gitlab.winehq.org/wine/wine/-/wikis/Download")),
+                ("a Japanese font", bool(fonts),
+                 ("IPA Gothic (Debian and Ubuntu: the package fonts-ipafont-gothic)", "https://moji.or.jp/ipafont/"))]
     names = ["KERNEL32.dll", "USER32.dll", "GDI32.dll", "ADVAPI32.dll", "ole32.dll", "SHELL32.dll", "WINMM.dll",
              "MSACM32.dll"]
     if port.exists():
@@ -377,8 +400,6 @@ def requirements(port: Path) -> list[tuple[str, bool, tuple[str, str] | None]]:
         except (ValueError, struct.error, OSError):
             pass
     names += [n for n in LOADED_LATER if n.lower() not in {x.lower() for x in names}]
-    if os.name != "nt":
-        return [(n, True, LINKS.get(n.lower())) for n in names]
     windows = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     folder = windows / "SysWOW64" if (windows / "SysWOW64").is_dir() else windows / "System32"   # the port is 32-bit
     return [(n, (folder / n).exists() or n.lower().startswith("api-ms-"), LINKS.get(n.lower())) for n in names]
@@ -430,14 +451,15 @@ def main() -> int:
         else:
             ui.say("Data: already here")
         if finish(dest, program, args.port, ui):
-            ui.say(f"Ready: run {dest / 'ADVcore.exe'}")
+            ui.say(f"Ready: run {dest / 'ADVcore.exe'}" if os.name == "nt" else f"Ready: run {dest / LAUNCHER}")
         else:
             ui.say(f"The port isn't built yet ({args.port} is missing). Build it:\n"
                    f"  python tools/configure.py --orig \"{dest / ORIGINAL}\"\n  ninja\n"
                    f"and copy build\\bin\\ADVcore.exe to {dest} (or run this again: the data is left as it is).")
         lacking = [name for name, there, _ in requirements(args.port) if not there]
         if lacking:
-            ui.say("Windows lacks what the port needs: " + ", ".join(lacking) + " (tools/install_gui.py's last step has links)")
+            ui.say(("Windows lacks what the port needs: " if os.name == "nt" else "To play, this system still needs: ")
+                   + ", ".join(lacking) + " (tools/install_gui.py's Requirements step has links)")
     except InstallError as e:
         sys.exit(f"install.py: {e}")
     except OSError as e:
