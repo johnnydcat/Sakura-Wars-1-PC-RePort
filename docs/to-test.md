@@ -48,3 +48,12 @@ as the original has it unless it can go wrong.
   (`KoranRobo`, `frame`), is placed by a number nothing sets, in the original as well (a stack slot). It can't
   stop the game (the robot's end goes by the clock); the robot may show in a different place for a moment than
   the original's does.
+
+## Still to try by hand
+
+- Kohran's special attack with a target in reach (see "To watch" above): does her first robot, after it turns to
+  the target, show somewhere odd for a moment?
+- The installer's windows (`install.ps1`), clicked through by hand. Its steps were only run by a script calling
+  them: the Browse dialogs, Cancel and its questions, Back and forth between steps, and the last page's Play and
+  Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
+  (its links), and an installed game with the copy-protected program set up in place.
