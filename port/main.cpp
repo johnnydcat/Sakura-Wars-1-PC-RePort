@@ -14,7 +14,8 @@
    -smooth      smooth scaling rather than sharp pixels
    -english     English (-japanese: Japanese), whatever the language setting says: the port's own texts, and
                 the game's from the ENGLISH folder in the game's folder (tools/english.py makes it from
-                your own copy of the Saturn fan translation)
+                your own copy of the Saturn fan translation), with its pictures and the movies' subtitles
+                (ENGLISH\SAKURA1\TITLE\TITLE1.SPR for SAKURA1\TITLE\TITLE1.SPR, ENGLISH\MOVIE\<name>.srt)
    -debug       the game's debug menu: Tab (or the number pad's /) opens and closes it
    -unlock      opens what the game unlocks as it is played (the title's "long day at the theatre" with its
                 minigames, the extras), and saves that in SAVE\\system.dat: once is enough

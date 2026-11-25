@@ -23,7 +23,8 @@ struct PortOptions {
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
     int english;      /* English rather than Japanese (the language setting, -english): the port's own texts, and
-                         the game's from the ENGLISH folder (port/english.cpp; tools/english.py makes it) */
+                         the game's texts, pictures and subtitles from the ENGLISH folder (port/english.cpp,
+                         port/english_assets.cpp) */
     int stretch;      /* the picture fills the window; 0: it keeps the game's 4:3, with black bars */
     int integer;      /* the picture is a whole number of times the game's screen, where the window has room */
     int remember;     /* the window's place and size are kept for the next run */
@@ -85,6 +86,12 @@ int PortEnglishFont(HDC dc);
 DWORD PortEnglishExtent(const char* text, int count, int line);
 void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line, int rise);
 const wchar_t* PortEnglishString(const char* text, int count, int* length);   /* the English for one of the program's strings, or 0 */
+/* the English patch (port/english_assets.cpp) */
+bool PortEnglishPath(const char* path, char* out, int size);   /* the ENGLISH folder's file for a file of the game's, if there is one */
+struct PortSubtitles;
+PortSubtitles* PortSubtitlesOpen(const char* moviePath);        /* ENGLISH\MOVIE\<name>.srt; 0: none */
+void PortSubtitlesClose(PortSubtitles* subtitles);
+void PortSubtitlesDraw(PortSubtitles* subtitles, double seconds, void* pixels, int pitch, const RECT* area);
 
 /* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
 const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);

@@ -160,7 +160,7 @@ option here counts for the one run, over the settings, and is not written to the
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
 | `-background` | for tests: the game keeps running while another window is active, and its window opens behind the others without becoming the active one (full screen only if `-fullscreen` says so). To play with the game going on in the background, use the setting |
 | `-log` | writes the trace to `port.log` in the game's folder |
-| `-english` | the text in English, from the `ENGLISH` folder in the game's folder: see [English](#english) |
+| `-english` | English, whatever the language setting says (`-japanese`: Japanese): the text, the pictures and the movies' subtitles from the `ENGLISH` folder in the game's folder: see [English](#english) |
 
 ### English
 
@@ -173,7 +173,14 @@ python tools/english.py --pc C:\Games\Sakura1 --saturn-jp PATH\TO\JAPANESE\DISCS
 ```
 
 `docs/english.md` has what is covered (98% of the story's and the battles' messages; the menus' strings are a
-list for you to fill in; pictures with text and the movies are not) and the formats.
+list for you to fill in) and the formats.
+
+The `ENGLISH` folder also holds the pictures and the movies' subtitles: a file there stands in for the game's
+own of the same path, and a movie is subtitled from `ENGLISH\MOVIE\<name>.srt`.
+[docs/english-assets.md](docs/english-assets.md) has the tools (`tools/spr.py`, the game's `.SPR` pictures to
+PNG and back; `tools/english_set.py`, the 143 files to redraw, with an index; `tools/saturn_iso.py` and
+`tools/saturn_film.py`, what the Saturn translation changed and where its movies have subtitles), the formats
+and the steps. No picture is redrawn yet and no subtitle typed.
 
 ### Settings
 
@@ -197,7 +204,7 @@ value, OK changes it to the next; the last row, or cancel, goes back. A change s
 | 音量 / Volume | `volume = 100` | 0 to 100, over all the game's sound and the movies' |
 | ゲームパッド / Game pad | `pad = 1` | off: no game pad is read |
 | デッドゾーン / Pad dead zone | `pad_dead_zone = 50` | 10 to 90: how far, in percent, the stick must be pushed to count as a direction (the game's own: 50) |
-| 言語/Language | `language = japanese` | `japanese` or `english`: the language of the port's own texts (this page; the game's text is Japanese) |
+| 言語/Language | `language = japanese` | `japanese` or `english`: the port's own texts (this page), and the game's if its `ENGLISH` folder is there ([English](#english)); best changed at the title, for a scene's texts are read when it starts |
 
 The file is plain text and can be edited by hand; a line that is missing or can't be read leaves that setting at
 its default. The port's texts are one table in two languages, `port/text.cpp`.
@@ -335,8 +342,9 @@ objects before the link:
   variables clang itself says are read unset (`g` in text_00421090.cpp, `lastUnit` in text_0042D8C0.cpp, `angle`
   in text_0046D500.cpp, `y` in text_004788F0.cpp) get whatever the optimiser leaves there, as with Visual
   Studio's. `--opt od` still builds it without optimisation.
-- **English**: the text only, and as far as `docs/english.md` says; pictures with text in them and the movies
-  stay Japanese.
+- **English**: the text as far as `docs/english.md` says; for the pictures with text in them and the movies'
+  subtitles the tools and the loading are there (`docs/english-assets.md`), but no picture is redrawn yet and
+  no subtitle typed.
 
 ## Layout
 
