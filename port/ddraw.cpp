@@ -55,7 +55,9 @@ HRESULT Unsupported(const char* what)
     return DDERR_UNSUPPORTED;
 }
 
-/* where the game's screen is in the window: as large as fits, in the screen's shape, centred */
+/* where the game's screen is in the window: as large as fits, in the screen's shape, centred. With the `stretch`
+   setting it fills the window; with `integer` it is a whole number of times the game's screen (each way, when
+   stretched), if the window has room for one. */
 RECT ScreenRect()
 {
     RECT client, r;
@@ -64,6 +66,12 @@ RECT ScreenRect()
     if (cw <= 0 || ch <= 0) { SetRect(&r, 0, 0, GAME_WIDTH, GAME_HEIGHT); return r; }
     int w = cw, h = cw * GAME_HEIGHT / GAME_WIDTH;
     if (h > ch) { h = ch; w = ch * GAME_WIDTH / GAME_HEIGHT; }
+    if (g_port.stretch) { w = cw; h = ch; }
+    if (g_port.integer) {
+        int nx = cw / GAME_WIDTH, ny = ch / GAME_HEIGHT;
+        if (!g_port.stretch) nx = ny = min(nx, ny);
+        if (nx >= 1 && ny >= 1) { w = nx * GAME_WIDTH; h = ny * GAME_HEIGHT; }
+    }
     SetRect(&r, (cw - w) / 2, (ch - h) / 2, (cw - w) / 2 + w, (ch - h) / 2 + h);
     return r;
 }
@@ -400,24 +408,71 @@ void SavePicture(const char* name)
     free(pixels);
 }
 
+/* The window's place when it isn't full screen or maximised, kept for the next run (the `remember_window`
+   setting; a place on the desktop without the task bar, as GetWindowPlacement's). */
+void RememberWindow()
+{
+    if (!s_window) return;
+    WINDOWPLACEMENT placement = { sizeof(WINDOWPLACEMENT) };
+    if (s_fullscreen) placement = s_placement;
+    else if (!GetWindowPlacement(s_window, &placement)) return;
+    PortSaveWindow(placement.rcNormalPosition);
+}
+
 void SetFullscreen(bool on)
 {
-    if (on == s_fullscreen) return;
+    if (on == s_fullscreen || !s_window) return;
     s_fullscreen = on;
+    /* (a test's window stays behind the others and is never the active one, full screen too) */
+    UINT test = g_port.background ? SWP_NOACTIVATE : 0;
     if (on) {
         GetWindowPlacement(s_window, &s_placement);
         MONITORINFO monitor = { sizeof(monitor) };
         GetMonitorInfoW(MonitorFromWindow(s_window, MONITOR_DEFAULTTONEAREST), &monitor);
         SetWindowLongW(s_window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-        SetWindowPos(s_window, HWND_TOP, monitor.rcMonitor.left, monitor.rcMonitor.top,
+        SetWindowPos(s_window, g_port.background ? HWND_BOTTOM : HWND_TOP, monitor.rcMonitor.left, monitor.rcMonitor.top,
                      monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top,
-                     SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+                     SWP_FRAMECHANGED | SWP_NOOWNERZORDER | test);
     } else {
         SetWindowLongW(s_window, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+        if (g_port.background) s_placement.showCmd = SW_SHOWNOACTIVATE;
         SetWindowPlacement(s_window, &s_placement);
-        SetWindowPos(s_window, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+        SetWindowPos(s_window, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOOWNERZORDER | test);
     }
     InvalidateRect(s_window, 0, TRUE);
+    RECT client;
+    GetClientRect(s_window, &client);
+    PortLog("Window: %s, %ld x %ld\n", on ? "full screen" : "a window", client.right, client.bottom);
+}
+
+/* The window (its frame included) for `scale` game screens, 0 for the largest whole number that fits `work`;
+   centred on `centre`, and inside `work` if it fits. */
+RECT ScaledWindow(int scale, const RECT& work, POINT centre, int* used = 0)
+{
+    DWORD style = WS_OVERLAPPEDWINDOW, exStyle = s_window ? GetWindowLongW(s_window, GWL_EXSTYLE) : 0;
+    int most = 1;
+    for (; most < 8; ++most) {
+        RECT r = { 0, 0, GAME_WIDTH * (most + 1), GAME_HEIGHT * (most + 1) };
+        AdjustWindowRectEx(&r, style, FALSE, exStyle);
+        if (r.right - r.left > work.right - work.left || r.bottom - r.top > work.bottom - work.top) break;
+    }
+    if (scale <= 0) scale = most;
+    if (used) *used = most;
+    RECT r = { 0, 0, GAME_WIDTH * scale, GAME_HEIGHT * scale };
+    AdjustWindowRectEx(&r, style, FALSE, exStyle);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    int x = centre.x - w / 2, y = centre.y - h / 2;
+    x = max(work.left, min(x, work.right - w));
+    y = max(work.top, min(y, work.bottom - h));
+    SetRect(&r, x, y, x + w, y + h);
+    return r;
+}
+
+RECT WorkArea(HWND window)
+{
+    MONITORINFO monitor = { sizeof(monitor) };
+    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
+    return monitor.rcWork;
 }
 
 /* In front of the game's window procedure: the window's own business (painting, size, Alt+Enter, the cursor). */
@@ -457,7 +512,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
             }
             return 0;
         }
-        if (message == WM_SYSKEYDOWN && wparam == VK_RETURN && (lparam & (1 << 29))) { SetFullscreen(!s_fullscreen); return 0; }
+        if (message == WM_SYSKEYDOWN && wparam == VK_RETURN && (lparam & (1 << 29))) {
+            if (!(lparam & (1 << 30))) PortSettingSet(SETTING_FULLSCREEN, !s_fullscreen);   /* (and kept for the next run) */
+            return 0;
+        }
         /* the key's scan code, the extended keys (the arrows, the right Ctrl ...) from 0x80: DirectInput's numbering */
         PortKey(((lparam >> 16) & 0x7F) | ((lparam >> 24) & 1) << 7, !(lparam & (1u << 31)), false);
         if (message == WM_SYSKEYDOWN && wparam == VK_F10) return 0;   /* (F10 alone would open the window's menu) */
@@ -477,7 +535,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         PortPadChanged();
         break;
     case WM_ACTIVATEAPP:
-        if (!wparam && g_port.background) return 0;   /* (the game stops while it isn't the active program) */
+        /* (the game stops while it isn't the active program, unless the setting or a test says to go on) */
+        if (!wparam && (g_port.background || g_port.keepRunning)) return 0;
+        break;
+    case WM_EXITSIZEMOVE:   /* moved or sized by hand */
+    case WM_DESTROY:
+        RememberWindow();
         break;
     case WM_ERASEBKGND: {
         RECT client;
@@ -517,27 +580,29 @@ void TakeWindow(HWND window)
     MONITORINFO monitor = { sizeof(monitor) };
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
     RECT work = monitor.rcWork;
-    DWORD style = WS_OVERLAPPEDWINDOW, exStyle = GetWindowLongW(window, GWL_EXSTYLE);
-    int scale = g_port.scale;
-    if (scale <= 0) {
-        for (scale = 1; scale < 8; ++scale) {
-            RECT r = { 0, 0, GAME_WIDTH * (scale + 1), GAME_HEIGHT * (scale + 1) };
-            AdjustWindowRectEx(&r, style, FALSE, exStyle);
-            if (r.right - r.left > work.right - work.left || r.bottom - r.top > work.bottom - work.top) break;
-        }
-    }
-    RECT r = { 0, 0, GAME_WIDTH * scale, GAME_HEIGHT * scale };
-    AdjustWindowRectEx(&r, style, FALSE, exStyle);
-    int w = r.right - r.left, h = r.bottom - r.top;
+    DWORD style = WS_OVERLAPPEDWINDOW;
+    POINT centre = { (work.left + work.right) / 2, (work.top + work.bottom) / 2 };
+    RECT r = ScaledWindow(g_port.scale, work, centre);
     SetWindowLongW(window, GWL_STYLE, style | WS_VISIBLE);
+    RECT kept;
+    if (PortSavedWindow(&kept) && MonitorFromRect(&kept, MONITOR_DEFAULTTONULL)) {
+        /* where it was left (if a screen is still there) */
+        WINDOWPLACEMENT placement = { sizeof(WINDOWPLACEMENT) };
+        placement.showCmd = g_port.background ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL;
+        placement.rcNormalPosition = kept;
+        SetWindowPlacement(window, &placement);
+        GetWindowRect(window, &r);
+    }
     if (g_port.background) {
         /* a test's window: behind the others, not the active one; the game is told it is active all the same */
-        SetWindowPos(window, HWND_BOTTOM, work.left + max(0L, (work.right - work.left - w) / 2), work.top + max(0L, (work.bottom - work.top - h) / 2),
-                     w, h, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        SetWindowPos(window, HWND_BOTTOM, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         PostMessageW(window, WM_ACTIVATEAPP, TRUE, 0);
     } else
-    SetWindowPos(window, 0, work.left + max(0L, (work.right - work.left - w) / 2), work.top + max(0L, (work.bottom - work.top - h) / 2),
-                 w, h, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    SetWindowPos(window, 0, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    RECT client;
+    GetClientRect(window, &client);
+    GetWindowRect(window, &r);
+    PortLog("Window: %ld x %ld at %ld, %ld\n", client.right, client.bottom, r.left, r.top);
     if (g_port.fullscreen) SetFullscreen(true);
 }
 
@@ -630,6 +695,49 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID*, LPDIRECTDRAW* out, IUnknown*)
 }
 
 HWND PortWindow() { return s_window; }
+
+void PortSetFullscreen(bool on) { SetFullscreen(on); }
+
+int PortMaxScale()
+{
+    if (!s_window) return 8;
+    int most = 1;
+    POINT none = { 0, 0 };
+    ScaledWindow(0, WorkArea(s_window), none, &most);
+    return most;
+}
+
+/* The window becomes `scale` game screens large (0: the largest that fits), about where it is. Full screen, it
+   is the window to come back to that is changed. */
+void PortSetScale(int scale)
+{
+    if (!s_window) return;
+    WINDOWPLACEMENT placement = { sizeof(WINDOWPLACEMENT) };
+    if (s_fullscreen) placement = s_placement;
+    else GetWindowPlacement(s_window, &placement);
+    RECT now = placement.rcNormalPosition, work = WorkArea(s_window);
+    POINT centre = { (now.left + now.right) / 2, (now.top + now.bottom) / 2 };
+    /* (rcNormalPosition leaves the task bar out; so does the work area made to start at 0, 0) */
+    MONITORINFO monitor = { sizeof(monitor) };
+    GetMonitorInfoW(MonitorFromWindow(s_window, MONITOR_DEFAULTTONEAREST), &monitor);
+    OffsetRect(&work, monitor.rcMonitor.left - monitor.rcWork.left, monitor.rcMonitor.top - monitor.rcWork.top);
+    placement.rcNormalPosition = ScaledWindow(scale, work, centre);
+    placement.showCmd = g_port.background ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL;
+    if (s_fullscreen) s_placement = placement;
+    else SetWindowPlacement(s_window, &placement);
+    RECT client;
+    GetClientRect(s_window, &client);
+    PortLog("Window: scale %d, %ld x %ld\n", scale, client.right, client.bottom);
+    RememberWindow();
+}
+
+void PortDisplayChanged()
+{
+    if (!s_window) return;
+    InvalidateRect(s_window, 0, TRUE);   /* (the bars are painted black again, then the picture) */
+    RECT r = ScreenRect();
+    PortLog("Picture: %ld x %ld at %ld, %ld%s\n", r.right - r.left, r.bottom - r.top, r.left, r.top, g_port.smooth ? ", smooth" : "");
+}
 
 void PortScreenToGame(POINT* point)
 {

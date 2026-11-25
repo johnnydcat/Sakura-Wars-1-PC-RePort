@@ -22,6 +22,13 @@ once it has been played and looked right.
   scenes, the choices with a timer, movies, battle 4's start, and the first battle from a save to the scene after it.
   Also battle 9 (won by destroying the spawners), two battles' boss phases, and the theatre on foot (scene 0101 and the Long Day). Battle 20 (`-stage 20`): its start reads the command menu
   before it is set up, now skipped (`SlgCommWinInput`).
+- The settings (`SAVE\port.ini`, the option menu's page; 2026-11-25). Seen by a test's keys and pictures: the box
+  and the page at the title, in a scene and in a battle, in both languages, by keys and by clicks; a change written and read back; the
+  window's size, full screen, stretch and integer scaling, by the sizes the port logs. Not tried, for they need a
+  hand, an ear or the active window: the volume by ear (the log shows every buffer given the new one) and in a
+  movie; the window coming back where it was dragged to (a place written in the file is taken); Alt+Enter being
+  remembered; "in background: run" with another program in front; the pad switched off and the dead zone with a
+  real pad; all of it in the clang build and under Wine.
 - A battle started from the debug menu or `-stage` stops at its end with the game's FILE OPEN ERROR for
   `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Not a fault: it stays.
 

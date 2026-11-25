@@ -6,10 +6,11 @@
 #define GAME_WIDTH 640
 #define GAME_HEIGHT 480
 
-/* options (port/main.cpp reads them from the command line) */
+/* options: the settings (port/settings.cpp reads them from SAVE\port.ini, and the options' page changes them),
+   then what the command line says (port/main.cpp), which counts for this run only */
 struct PortOptions {
     int scale;        /* the window's size in game screens; 0: the largest whole number that fits the desktop */
-    int fullscreen;   /* start in the borderless full-screen window */
+    int fullscreen;   /* the borderless full-screen window */
     int smooth;       /* smooth scaling rather than sharp pixels */
     int debug;        /* the game's debug menu (Tab opens it) */
     int unlock;       /* everything the game unlocks as it is played is unlocked (and saved so) */
@@ -21,10 +22,39 @@ struct PortOptions {
     int background;   /* the game goes on when its window isn't the active one */
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
+    int english;      /* the port's own texts in English rather than Japanese (the language setting, -english) */
+    int stretch;      /* the picture fills the window; 0: it keeps the game's 4:3, with black bars */
+    int integer;      /* the picture is a whole number of times the game's screen, where the window has room */
+    int remember;     /* the window's place and size are kept for the next run */
+    int keepRunning;  /* the game goes on while another program is the active one (the setting; `background` is the tests') */
+    int volume;       /* 0..100: every sound's volume, in percent */
+    int deadZone;     /* 10..90: how far, in percent, the pad's stick must be pushed to count as a direction */
 };
 extern PortOptions g_port;
 
+/* the settings (port/settings.cpp) */
+enum PortSetting {
+    SETTING_FULLSCREEN, SETTING_SCALE, SETTING_SMOOTH, SETTING_STRETCH, SETTING_INTEGER, SETTING_REMEMBER,
+    SETTING_KEEP_RUNNING, SETTING_VOLUME, SETTING_PAD, SETTING_DEAD_ZONE, SETTING_LANGUAGE, SETTING_COUNT
+};
+void PortSettingsLoad();                        /* SAVE\port.ini into g_port (before the command line is read) */
+int PortSettingGet(int setting);                /* as it is now */
+void PortSettingSet(int setting, int value);    /* changes it at once, and writes the file */
+void PortSettingStep(int setting, int by);      /* the next (1) or the previous (-1) of its values, around */
+void PortSettingKept(int setting, int value);   /* g_port already has it (Alt+Enter): only writes the file */
+bool PortSavedWindow(RECT* window);             /* the window's remembered place, if any */
+void PortSaveWindow(const RECT& window);
+
+/* the port's own texts, in Japanese and English (port/text.cpp) */
+const char* PortText(int text);                 /* in the language set, in code page 932 as the game's strings */
+
 /* the display (port/ddraw.cpp) */
+void PortSetFullscreen(bool on);
+void PortSetScale(int scale);                   /* the window becomes that many game screens (0: the largest that fits) */
+int PortMaxScale();                             /* the largest that fits the window's monitor */
+void PortDisplayChanged();                      /* how the picture is put in the window has changed: draw it again */
+void PortVolumeChanged();                       /* (port/dsound.cpp) g_port.volume or mute has changed */
+int PortVolume();                               /* 0..100, 0 when muted */
 HWND PortWindow();
 void PortScreenToGame(POINT* point);      /* a point of the desktop -> the game's 640x480 screen (clamped) */
 void PortGameToScreen(POINT* point);
