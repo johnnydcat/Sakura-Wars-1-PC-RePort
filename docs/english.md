@@ -36,13 +36,13 @@ counterpart (leftovers that the game never reaches) and are left out.
 | How the English was found | Messages |
 |---|---|
 | the Saturn message of the same scene and number has the same Japanese text | 24,855 |
-| another Saturn message has the same Japanese text (another number, or another scene) | 12,231 |
-| the nearest Saturn text is the same line reworded (at least 80% of each is in the other) | 1,642 |
-| **in English** | **38,728 (98.4%)** |
-| a piece of a longer Saturn line (the PC cut a line in two for its voices) | 264 |
+| another Saturn message has the same Japanese text (another number, another scene, or a battle's) | 12,254 |
+| the nearest Saturn text is the same line reworded (at least 80% of each is in the other) | 1,621 |
+| **in English** | **38,730 (98.4%)** |
+| a piece of a longer Saturn line (the PC cut a line in two for its voices) | 270 |
 | a Saturn line with more added | 46 |
-| nothing like it on the Saturn | 320 |
-| **left in Japanese** | **630** (115 different texts) |
+| nothing like it on the Saturn | 312 |
+| **left in Japanese** | **628** (about 115 different texts) |
 
 A message's number is *not* enough to match by: 27,678 PC messages have a Saturn message of their number, but
 for about 2,800 of them it is another line (items and their descriptions renumbered, lines moved), so every
@@ -50,11 +50,24 @@ match is by text.
 
 The block numbered 60000 and up: the PC adds it to every scene of chapters 8 to 10 (11,386 messages there, 1,758
 different texts; they are voiced on the PC). They are the Saturn's lines of those chapters under other numbers
-(10xxx and 5xxxx, in whichever scene has them): 9,319 are found with identical text and 1,566 reworded (the PC
-changed how Ogami is addressed, and small words); 501 stay Japanese, of which 307 have nothing like them on the
-Saturn (50 different texts: lines written for the PC version).
+(10xxx and 5xxxx, in whichever scene has them): 9,337 are found with identical text and 1,550 reworded (the PC
+changed how Ogami is addressed, and small words); 499 stay Japanese, of which 299 have nothing like them on the
+Saturn (about 50 different texts: lines written for the PC version).
 
 `--ids` gives the list of what is left by scene and number; `--extra` takes your own translation of them.
+
+### Battles' and minigames' messages (`SAKURA2\MACRO\MnnMES.BIN`, 27 files, 3,765 messages)
+
+The Saturn has 25 of the 27 files (not M27, a copy of the PC's M06, nor M13, its M12 with some lines
+changed); they are matched like the story's, all together.
+
+| | Messages |
+|---|---|
+| same file and number, same Japanese text | 3,422 |
+| the same Japanese text elsewhere | 314 |
+| the same line reworded | 10 |
+| **in English** | **3,746 (99.5%)** |
+| **left in Japanese** | **19** (9 of them in M13) |
 
 The speaker's name: the tables have none. The field after a message's voice, which looks like a name's offset,
 is its lip timing (`a i u e o n`, a `.` between characters), in both versions; the speaker is the face shown.
@@ -66,7 +79,7 @@ is its lip timing (`a i u e o n`, a `.` between characters), in both versions; t
 - The English message font is MS Gothic with a line of 18 pixels and letters 10 wide, each in a cell of 12: the
   Japanese font is 24 high with half-width characters of 12. **Every** English message is drawn so, not only
   the long ones: the box holds three Japanese lines (72 pixels), the translation has up to four lines a message
-  (as the Saturn's box did; 2,969 messages), and four lines of 18 fill the same 72 pixels. One size for all
+  (as the Saturn's box did; 3,196 messages), and four lines of 18 fill the same 72 pixels. One size for all
   messages reads better than a box whose letters shrink for some of them, it is what the Saturn translation
   does, and the game needs no change for it: it steps down a line by the height the text measures and checks
   that the line fits its text area by the same number. The face and the "wait" arrow are where they were (the
@@ -102,7 +115,14 @@ long 1 the lip timings' offset; pairs (number, position) of two longs; at `2 * l
 and the timing's offset (16 bits each), then the text in Windows-1252, 13 a new line, 0x85 an ellipsis, a zero
 at its end. The numbers and their order are the Japanese table's.
 
-### The port's (`ENGLISH\MACRO\SSSSTBL.BIN`)
+### The Saturn's battle tables (`SAKURA2/MnnMES.BIN`, both versions)
+
+The PC's layout in 16-bit words, the text glyph numbers into `MnnMES.FNT` (0x0A0D a new line, a zero word at the
+end). The Japanese font is as the scenes' (128 bytes a glyph, numbered from 1). The translation's text is glyph
+numbers too, one 16-bit word a letter, the font (the same 12,240 bytes in every file) being in the order of
+Windows-1252: the word is the character's code, 0x85 the ellipsis.
+
+### The port's (`ENGLISH\MACRO\SSSSTBL.BIN`, `ENGLISH\SAKURA2\MACRO\MnnMES.BIN`)
 
 Little-endian 32-bit: `SW1E`, the version (1), the count; then pairs (number, offset from the file's start)
 sorted by number; then the texts, each ended by a zero. No size limit. A text starts with the bytes 1, 1 (the

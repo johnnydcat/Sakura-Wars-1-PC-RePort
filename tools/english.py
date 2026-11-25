@@ -58,8 +58,9 @@ def log(*a):
 class Scene:
     """A scene's messages in the three versions, by number: pc and saturn Japanese text (decoded), english."""
 
-    def __init__(self, name):
-        self.name = name
+    def __init__(self, name, kind="story"):
+        self.name = name    # "0101", or a battle's or minigame's "M01"
+        self.kind = kind    # "story" (MACRO\SSSSTBL.BIN) or "battle" (SAKURA2\MACRO\MnnMES.BIN)
         self.pc = {}        # id -> Message (bytes, Shift-JIS)
         self.jp = {}        # id -> Message (glyph numbers)
         self.en = {}        # id -> Message (bytes, Windows-1252, 13 between lines)
@@ -93,6 +94,24 @@ def read_scenes(pc_folder, jp, en):
             scene.jp = {m.id: m for m in parse_saturn_jp_table(jp.read(table))}
             scene.en = {m.id: m for m in parse_saturn_en_table(en.read(table))}
             scene.font = jp.read("SAKURA1/%sKNJ.BIN" % scene.name)
+        scenes.append(scene)
+    # the battles' and minigames' messages: the Saturn's Japanese and English tables are both glyph numbers there
+    # (the English font's glyphs are in the order of Windows-1252), the font MnnMES.FNT
+    macro = os.path.join(pc_folder, "SAKURA2", "MACRO")
+    for file in sorted(os.listdir(macro) if os.path.isdir(macro) else []):
+        upper = file.upper()
+        if not (upper.startswith("M") and upper.endswith("MES.BIN") and len(upper) == 10):
+            continue
+        scene = Scene(upper[:3], "battle")
+        for m in parse_pc_table(open(os.path.join(macro, file), "rb").read()):
+            scene.pc.setdefault(m.id, m)
+        table = "SAKURA2/%sMES.BIN" % scene.name
+        if jp.has(table) and en.has(table):
+            scene.jp = {m.id: m for m in parse_saturn_jp_table(jp.read(table))}
+            for m in parse_saturn_jp_table(en.read(table)):
+                m.text = b"".join(b"\r" if g == NEW_LINE else bytes([g & 255]) for g in m.text)
+                scene.en[m.id] = m
+            scene.font = jp.read("SAKURA2/%sMES.FNT" % scene.name)
         scenes.append(scene)
     return scenes
 
@@ -171,12 +190,15 @@ def match_scenes(scenes, glyphs):
     def nearest(name, places):
         """Of several Saturn messages with the same Japanese text: the same scene's, else the same chapter's, else
         the nearest scene's; among those the English most of them have, then the lowest number."""
+        def number(scene):
+            return int(scene[1:]) + 10000 if scene.startswith("M") else int(scene)
+
         def distance(place):
             if place[0] == name:
                 return 0
             if place[0][:2] == name[:2]:
                 return 1
-            return 2 + abs(int(place[0]) - int(name))
+            return 2 + abs(number(place[0]) - number(name))
         best = min(distance(p) for p in places)
         near = [p for p in places if distance(p) == best]
         common = collections.Counter(english[p] for p in near).most_common(1)[0][0]
@@ -306,8 +328,10 @@ def build_scenes(args, jp, en, stats, report, left):
                     lines, match = own, Match("extra")
             if lines is None and match.how in TRANSLATED:
                 lines = english_lines(english[match.scene, match.id])
-            block = "60000+" if id >= 60000 else "story"
-            stats[scene.name[:2], block, match.how] += 1
+            if scene.kind == "battle":
+                stats["M", "battle", match.how] += 1
+            else:
+                stats[scene.name[:2], "60000+" if id >= 60000 else "story", match.how] += 1
             if report:
                 report.write("%s %d %s" % (scene.name, id, match.how))
                 if match.scene:
@@ -322,7 +346,10 @@ def build_scenes(args, jp, en, stats, report, left):
                 continue
             wide[min(len(lines), BOX_LINES + 1), max([len(line) for line in lines] or [0]) > BOX_COLUMNS] += 1
             texts[id] = game_text(lines)
-        write_table(os.path.join(args.out, "MACRO", "%sTBL.BIN" % scene.name), texts)
+        if scene.kind == "battle":
+            write_table(os.path.join(args.out, "SAKURA2", "MACRO", "%sMES.BIN" % scene.name), texts)
+        else:
+            write_table(os.path.join(args.out, "MACRO", "%sTBL.BIN" % scene.name), texts)
     return scenes, wide
 
 
@@ -348,7 +375,7 @@ def main():
     if report:
         report.close()
     hows = ("id", "text", "revised", "extra", "part", "longer", "pc-only")
-    log("Story messages (PC), by chapter: how each got its English")
+    log("Messages (PC), the story's by chapter and the battles' and minigames' (M): how each got its English")
     log("  %-10s %7s " % ("", "all") + " ".join("%8s" % how for how in hows))
     total = collections.Counter()
     for key in sorted({(chapter, block) for chapter, block, _ in stats}):
