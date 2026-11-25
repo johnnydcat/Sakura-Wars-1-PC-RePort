@@ -288,7 +288,11 @@ HWND WINAPI Port_CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, 
     return CreateWindowExW(exStyle, PortWide(className), PortWide(title), style, x, y, width, height, parent, menu, instance, param);
 }
 
-HWND WINAPI Port_FindWindowA(LPCSTR className, LPCSTR title) { return FindWindowW(PortWide(className), PortWide(title)); }
+HWND WINAPI Port_FindWindowA(LPCSTR className, LPCSTR title)
+{
+    if (g_port.multi) return 0;   /* (the game's only use: is a copy of it running already?) */
+    return FindWindowW(PortWide(className), PortWide(title));
+}
 
 LRESULT WINAPI Port_DefWindowProcA(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {

@@ -254,7 +254,7 @@ def main() -> int:
 
     import os
     os.environ.setdefault("_NO_DEBUG_HEAP", "1")   # the heap an ordinary run has, not the debugger's filled one
-    command = subprocess_list([args.exe, "-dir", args.dir, "-background", *extra])
+    command = subprocess_list([args.exe, "-dir", args.dir, "-background", "-multi", *extra])
     startup, info = STARTUPINFO(), PROCESS_INFORMATION()
     startup.cb = ctypes.sizeof(startup)
     k32.CreateProcessW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL,

@@ -16,6 +16,7 @@
    -var N=V     with -scene or -stage: sets the story's variable N to V first (any number of them)
    -mute        no sound
    -background  the game goes on while another window is the active one (for tests)
+   -multi       starts though a copy of the game is running already (tests side by side; gamerun.py gives it)
    -nopad       no game pad is read (for a device that Windows takes for one and that pushes the cursor)
    -log         writes port.log in the game's folder */
 #include <windows.h>
@@ -61,6 +62,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-unlock")) g_port.unlock = 1;
         else if (!wcscmp(args[i], L"-mute")) g_port.mute = 1;
         else if (!wcscmp(args[i], L"-nopad")) g_port.nopad = 1;
+        else if (!wcscmp(args[i], L"-multi")) g_port.multi = 1;
         else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
         else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
         else if (!wcscmp(args[i], L"-var") && i + 1 < count) {

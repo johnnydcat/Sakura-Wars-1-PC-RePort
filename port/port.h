@@ -20,6 +20,7 @@ struct PortOptions {
     int varCount;
     int background;   /* the game goes on when its window isn't the active one */
     int nopad;        /* no game pad is read */
+    int multi;        /* a second copy of the game may run (tests side by side) */
 };
 extern PortOptions g_port;
 
