@@ -870,6 +870,7 @@ int MacroLoad(unsigned scene) {
   g_macro.text = (unsigned short*)::operator new(size / 2 * 2);
   FileRead(file, g_macro.text, size / 2 * 2);
   FileClose(file);
+  Port_EnglishTable(name, g_macro.text);   /* PORT: -english, the scene's English messages too */
   ::operator delete(name);
   g_macro.pc = g_macro.script;
   g_macro.textPos = g_macro.text;
@@ -1104,6 +1105,7 @@ int MacroFindMessage(MacroMessage* out, int id){
 found:
   p = base + ByteSwap16(p[1]) + count;
   out->text = p + 2;
+  { const char* english = Port_EnglishMessage(base, id); if (english) out->text = (unsigned short*)english; }   /* PORT: -english, the message's English text */
   if (!p[0]) { out->voice = -1; out->name = 0; }
   else {
     if (p[0] == 0xffff) out->voice = 0;
@@ -3429,7 +3431,9 @@ int MacroLoadMinigameText(int minigame) {
   unsigned int size = FileGetSize(file);
   if (g_macro.text) ::operator delete(g_macro.text);
   size = size / 2 * 2; g_macro.text = (unsigned short*)::operator new(size);
-  FileRead(file, g_macro.text, size); FileClose(file); g_macro.textPos = g_macro.text; return 1;
+  FileRead(file, g_macro.text, size); FileClose(file); g_macro.textPos = g_macro.text;
+  Port_EnglishTable(name, g_macro.text);   /* PORT: -english, the battle's or minigame's English messages too */
+  return 1;
 }
 
 /* The first of P[0..9] that is 0 (10 if none). */

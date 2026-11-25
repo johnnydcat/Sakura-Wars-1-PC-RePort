@@ -22,7 +22,8 @@ struct PortOptions {
     int background;   /* the game goes on when its window isn't the active one */
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
-    int english;      /* the port's own texts in English rather than Japanese (the language setting, -english) */
+    int english;      /* English rather than Japanese (the language setting, -english): the port's own texts, and
+                         the game's from the ENGLISH folder (port/english.cpp; tools/english.py makes it) */
     int stretch;      /* the picture fills the window; 0: it keeps the game's 4:3, with black bars */
     int integer;      /* the picture is a whole number of times the game's screen, where the window has room */
     int remember;     /* the window's place and size are kept for the next run */
@@ -77,6 +78,13 @@ void PortPadChanged();                       /* a device was plugged in or taken
 void PortInputFocusLost();
 void PortSetTestCursor(int x, int y);
 bool PortTestCursor(POINT* at);
+
+/* English (port/english.cpp): whether dc has an English font (its line's height, or 0); what a text measures and
+   draws as in it */
+int PortEnglishFont(HDC dc);
+DWORD PortEnglishExtent(const char* text, int count, int line);
+void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line, int rise);
+const wchar_t* PortEnglishString(const char* text, int count, int* length);   /* the English for one of the program's strings, or 0 */
 
 /* code page 932 -> UTF-16 (count: bytes, -1 to the zero); the result is a static buffer good until the next call */
 const wchar_t* PortWide(const char* text, int count = -1, int* length = 0);

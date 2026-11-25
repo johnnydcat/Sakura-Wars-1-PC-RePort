@@ -12,7 +12,9 @@
    -fullscreen  start full screen (Alt+Enter switches at any time)
    -window      start in a window, whatever the settings say
    -smooth      smooth scaling rather than sharp pixels
-   -english     the port's own texts in English (-japanese: in Japanese)
+   -english     English (-japanese: Japanese), whatever the language setting says: the port's own texts, and
+                the game's from the ENGLISH folder in the game's folder (tools/english.py makes it from
+                your own copy of the Saturn fan translation)
    -debug       the game's debug menu: Tab (or the number pad's /) opens and closes it
    -unlock      opens what the game unlocks as it is played (the title's "long day at the theatre" with its
                 minigames, the extras), and saves that in SAVE\\system.dat: once is enough

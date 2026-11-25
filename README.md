@@ -160,6 +160,20 @@ option here counts for the one run, over the settings, and is not written to the
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
 | `-background` | for tests: the game keeps running while another window is active, and its window opens behind the others without becoming the active one (full screen only if `-fullscreen` says so). To play with the game going on in the background, use the setting |
 | `-log` | writes the trace to `port.log` in the game's folder |
+| `-english` | the text in English, from the `ENGLISH` folder in the game's folder: see [English](#english) |
+
+### English
+
+`-english` shows the story's text in English. The English is not part of this repository: `tools/english.py`
+makes it from your own copy of the Saturn version's fan translation (the Japanese and the translated discs)
+and your PC game, into an `ENGLISH` folder in the game's folder:
+
+```
+python tools/english.py --pc C:\Games\Sakura1 --saturn-jp PATH\TO\JAPANESE\DISCS --saturn-en PATH\TO\TRANSLATED\DISCS
+```
+
+`docs/english.md` has what is covered (98% of the story's and the battles' messages; the menus' strings are a
+list for you to fill in; pictures with text and the movies are not) and the formats.
 
 ### Settings
 
@@ -321,7 +335,8 @@ objects before the link:
   variables clang itself says are read unset (`g` in text_00421090.cpp, `lastUnit` in text_0042D8C0.cpp, `angle`
   in text_0046D500.cpp, `y` in text_004788F0.cpp) get whatever the optimiser leaves there, as with Visual
   Studio's. `--opt od` still builds it without optimisation.
-- **An English translation.**
+- **English**: the text only, and as far as `docs/english.md` says; pictures with text in them and the movies
+  stay Japanese.
 
 ## Layout
 

@@ -187,6 +187,7 @@ void StartLips(char* text, int timeLimit) {
    cursors' sprites under them, and the task. arg: the window's (WindowOpen's last). */
 int StartLipsEx(char* str,int timeLimit,int arg) {
 char pair[3]; memset(pair,0,3); char* dest; unsigned i;
+str=(char*)Port_EnglishChoice(str);   /* PORT: -english, an English text starts with a sign */
 char** pp=g_lipsTexts;
 do {memset(*pp++,0,256);}while((int)pp<(int)&g_lipsCount);
 dest=g_lipsTexts[0]; i=0;

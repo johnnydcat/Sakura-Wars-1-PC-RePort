@@ -28,6 +28,21 @@ int Port_NextVar(int* var, int* value);   /* -var N=V: the next one (0: no more)
 }
 #endif
 
+/* English (-english, port/english.cpp): the English table that goes with a message table the game loaded from
+   `name`; the English text of a message of that table (0: none); the font a message text is drawn with */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int Port_English(void);
+void Port_EnglishTable(const char* name, const void* table);
+const char* Port_EnglishMessage(const void* table, int id);
+int Port_MessageFont(int font, const char* text);
+const char* Port_EnglishChoice(const char* text);   /* a choice's text: without its sign; then the font for its lines */
+int Port_ChoiceFont(int font);
+#ifdef __cplusplus
+}
+#endif
+
 /* the game's debug output, which the released program compiled to nothing (port/debug.cpp) */
 #ifdef __cplusplus
 extern "C" {

@@ -604,7 +604,7 @@ buf.s=*(short*)(str+pos-2);q->pos=pos;
 if((unsigned short)*(volatile char*)buf.b==0xffff)return 1;
 g_textPause=zero;
 for(short* t=(short*)g_pauseChars;(int)t<(int)(short*)&g_pauseChars[9];t++) if(buf.s==*t){g_textPause=1;break;}
-unsigned int result=WindowDrawSpriteText(q->surface,zero,buf.b,q->x,q->y,GetFont24(),0xf0f0f,0xc0c0c0);
+unsigned int result=WindowDrawSpriteText(q->surface,zero,buf.b,q->x,q->y,Port_MessageFont(GetFont24(),str),0xf0f0f,0xc0c0c0);   /* PORT: -english, an English text has a font of its own */
 if(result&65535){q->x+=result&65535;return 1;}q->x=zero;q->y+=result>>16;
 }
 return 0;}
