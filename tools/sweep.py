@@ -51,10 +51,13 @@ def darkness(path: Path) -> float:
     return black / total
 
 
+BUILD: list[str] = []   # --exe and --map for gamerun.py, when another build than build/bin's is swept
+
+
 def run(name: str, option: list[str], seconds: float, folder: Path, out: Path) -> str:
     picture = out / f"{name}.png"
     picture.unlink(missing_ok=True)
-    command = [sys.executable, str(ROOT / "tools" / "gamerun.py"), "--dir", str(folder), "--seconds", str(seconds),
+    command = [sys.executable, str(ROOT / "tools" / "gamerun.py"), *BUILD, "--dir", str(folder), "--seconds", str(seconds),
                "--shot", f"{seconds - 2}:{picture}"]
     t = 8.0
     while t < seconds - 3:
@@ -117,8 +120,12 @@ def main() -> int:
     parser.add_argument("--out", default=str(ROOT / "build" / "sweep"))
     parser.add_argument("--seconds", type=float, default=40)
     parser.add_argument("--only", choices=["scenes", "stages"])
+    parser.add_argument("--exe", help="another build's program (with --map), as gamerun.py takes them")
+    parser.add_argument("--map")
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
+    if args.exe:
+        BUILD[:] = ["--exe", str(Path(args.exe).resolve())] + (["--map", str(Path(args.map).resolve())] if args.map else [])
     out = Path(args.out).resolve()   # (the game is given its folder: not relative to where it starts)
     out.mkdir(parents=True, exist_ok=True)
     folder = own_folder(Path(args.dir), out)

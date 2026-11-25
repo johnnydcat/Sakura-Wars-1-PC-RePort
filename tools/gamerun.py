@@ -71,7 +71,7 @@ class Symbols:
         rows = []
         if path.exists():
             for line in path.read_text(encoding="mbcs", errors="replace").splitlines():
-                m = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(?:f\s+)?(?:i\s+)?(\S+)?", line)
+                m = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+(?:0{8})?([0-9a-f]{8})\s+(?:f\s+)?(?:i\s+)?(\S+)?", line)   # (lld-link writes 16 digits)
                 if m and int(m.group(2), 16):
                     rows.append((int(m.group(2), 16), m.group(1), m.group(3) or ""))
         rows.sort()

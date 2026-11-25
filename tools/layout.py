@@ -19,7 +19,7 @@ def main() -> int:
     path = Path(sys.argv[1] if len(sys.argv) > 1 else "build/ADVcore.map")
     rows = []
     for line in path.read_text(encoding="mbcs", errors="replace").splitlines():
-        if m := re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+_D_([0-9A-F]{8})\s+([0-9a-f]{8})\s+(\S+)", line):
+        if m := re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+_D_([0-9A-F]{8})\s+(?:0{8})?([0-9a-f]{8})\s+(\S+)", line):   # (lld-link writes 16 digits)
             address = int(m.group(1), 16)
             # not laid out by address, and needn't be: the startup's list of initialisers (the runtime's section),
             # and the constants the port defines itself (port/data.cpp)

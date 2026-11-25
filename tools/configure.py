@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Set the build up: finds Visual Studio, checks your copy of the original program, writes build.ninja.
+"""Set the build up: finds the compiler, checks your copy of the original program, writes build.ninja.
 
     python tools/configure.py --orig PATH/TO/ADVcore.exe [--opt od|o1|o2] [--vs PATH/TO/VisualStudio]
+    python tools/configure.py --orig PATH/TO/ADVcore.exe --toolchain clang --winsdk-include DIR ... --winsdk-lib DIR ...
 
 Then `ninja` builds build/bin/ADVcore.exe. --orig is your copy of the original program (the unprotected
 ADVcore.exe, SHA-256 2a5c088e...): only its icon is taken from it. --opt is how hard the compiler optimises the
 game's code (o2 the default; od: not at all. The decompiled code leans on things today's optimiser doesn't keep:
 tools/void_check.py finds them, and they are marked in the game's source).
 Needs Visual Studio 2017 or newer with the C++ x86 tools and a Windows SDK, Python 3.10+ and ninja.
+
+--toolchain clang (the default where there is no Windows) builds the same Windows program with clang-cl, lld-link
+and llvm-rc instead, on Linux for one. It needs the headers and libraries of Visual C++'s runtime and of the
+Windows SDK, for x86: give each folder of headers with --winsdk-include (the compiler's include, the SDK's ucrt,
+shared and um) and each folder of libraries with --winsdk-lib (the compiler's lib/x86, the SDK's ucrt/x86 and
+um/x86). They can be a Windows installation's own folders, or what a tool such as xwin fetches from Microsoft.
+tools/clangcc.py compiles the game's files, mending what clang-cl refuses of Visual C++'s C++ in a copy.
 Standard library only.
 """
 import argparse
@@ -21,12 +29,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHA256 = "2a5c088ed987b0fbddaeef54de2c0cca1beb8cbd5922dbe9d5fe5ba07dddd1d9"
 
+# game sources clang compiles optimised whatever --opt says, and why
+CLANG_OPTIMISED = {
+    "text_00405390.cpp": "its screen-fade loop is assembly that uses every register: unoptimised, clang keeps some "
+                         "for itself and has none left for it (\"inline assembly requires more registers than available\")",
+}
 # game sources the port replaces with a file of its own (port/), and why
 REPLACED = {
     "text_00415AD0.cpp": "the movie player's DirectShow renderer, built on base classes no current SDK has: port/movie.cpp",
 }
+CHARSET = ["/source-charset:.932", "/execution-charset:.932"]   # (cl; clang-cl reads bytes as they are)
+CLANG = ["--target=i686-pc-windows-msvc", "-fms-compatibility-version=19.28"]
 COMMON = ["/nologo", "/c", "/MT", "/Z7", "/Gy", "/Gw", "/EHsc", "/arch:IA32", "/Oy-", "/GS-",
-          "/source-charset:.932", "/execution-charset:.932",
           "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_WARNINGS", "/DWIN32", "/D_WINDOWS", "/D_MBCS",
           "/D_WIN32_WINNT=0x0601"]
 # the game's source is Visual C++ 6's C++: loop variables live on after the loop, wchar_t is unsigned short
@@ -69,8 +83,11 @@ def esc(path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--orig", required=True)
-    parser.add_argument("--opt", choices=sorted(OPT), default="o2")
+    parser.add_argument("--opt", choices=sorted(OPT))
     parser.add_argument("--vs")
+    parser.add_argument("--toolchain", choices=("msvc", "clang"), default="msvc" if os.name == "nt" else "clang")
+    parser.add_argument("--winsdk-include", action="append", default=[], metavar="DIR")
+    parser.add_argument("--winsdk-lib", action="append", default=[], metavar="DIR")
     args = parser.parse_args()
     os.chdir(ROOT)
     orig = Path(args.orig).resolve()
@@ -82,36 +99,78 @@ def main() -> int:
                  f"wanted {SHA256[:12]}...): it must be the unprotected ADVcore.exe, 1,388,544 bytes")
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
-    (build / "env.json").write_text(json.dumps(vs_env(find_vs(args.vs))), encoding="utf-8")
+    clang = args.toolchain == "clang"
+    # The game's code reaches from one global into the next (the data keeps the original's layout so that it finds
+    # what it found there). clang's optimiser takes that for something that can't happen and drops or bends such
+    # code: 13 of the 27 battles crashed at their start. So with clang the game's files are not optimised unless
+    # --opt asks; Visual C++'s optimiser doesn't reason from a global's size, and o2 is tried there.
+    if args.opt is None:
+        args.opt = "od" if clang else "o2"
+    if clang:
+        import shutil
+        for tool in ("clang-cl", "lld-link", "llvm-rc"):
+            if not shutil.which(tool):
+                sys.exit(f"configure.py: {tool} isn't installed (LLVM's clang, lld and llvm packages)")
+        if not args.winsdk_include or not args.winsdk_lib:
+            sys.exit("configure.py: --toolchain clang needs --winsdk-include and --winsdk-lib (see the top of this file)")
+        for folder in args.winsdk_include + args.winsdk_lib:
+            if not Path(folder).is_dir():
+                sys.exit(f"configure.py: {folder}: no such folder")
+    else:
+        (build / "env.json").write_text(json.dumps(vs_env(find_vs(args.vs))), encoding="utf-8")
     subprocess.run([sys.executable, "tools/icon.py", str(orig), "build/res/advcore.ico"], check=True)
 
     game = sorted(p for p in (ROOT / "game" / "src").glob("*.cpp") if p.name not in REPLACED)
     port = sorted((ROOT / "port").glob("*.cpp")) + sorted((ROOT / "port").glob("*.c"))
     py = f'"{sys.executable}"'
-    n = [f"# written by tools/configure.py --opt {args.opt}; don't edit",
+    again = f' --toolchain {args.toolchain}' + "".join(f' --winsdk-include "{d}"' for d in args.winsdk_include) \
+        + "".join(f' --winsdk-lib "{d}"' for d in args.winsdk_lib)
+    if clang:
+        includes = " ".join(f'-imsvc "{Path(d).resolve()}"' for d in args.winsdk_include)
+        libpaths = " ".join(f'"/libpath:{Path(d).resolve()}"' for d in args.winsdk_lib)
+        common = " ".join(CLANG + COMMON) + " " + includes
+        compile_rules = [
+            "rule cc", "  command = clang-cl $common $flags /showIncludes /Fo$out $in",
+            "  deps = msvc", "  description = clang-cl $in", "",
+            "rule gamecc", "  command = $py tools/clangcc.py $out $in clang-cl $common $flags /showIncludes",
+            "  deps = msvc", "  description = clang-cl $in", ""]
+        # (llvm-rc reads no Shift-JIS: tools/rcutf8.py writes the script out in UTF-8 first)
+        rc_rule = ("  command = $py tools/rcutf8.py $in build/res/advcore.utf8.rc && llvm-rc /C 65001 /I build/res /I game/res "
+                   + " ".join(f'/I "{Path(d).resolve()}"' for d in args.winsdk_include) + " /FO $out build/res/advcore.utf8.rc")
+        link_rule = f"  command = lld-link {' '.join(LINK)} {libpaths} /OUT:$out /PDB:build/bin/ADVcore.pdb "
+    else:
+        common = " ".join(COMMON + CHARSET)
+        compile_rules = [
+            "rule cc", "  command = $py tools/vsrun.py cl $common $flags /showIncludes /Fo$out $in",
+            "  deps = msvc", "  description = cl $in", ""]
+        rc_rule = "  command = $py tools/vsrun.py rc /nologo /c932 /Ibuild/res /fo$out $in"
+        link_rule = f"  command = $py tools/vsrun.py link {' '.join(LINK)} /OUT:$out /PDB:build/bin/ADVcore.pdb "
+    n = [f"# written by tools/configure.py --opt {args.opt}{again}; don't edit",
          "ninja_required_version = 1.7", "builddir = build", f"py = {py}", "msvc_deps_prefix = Note: including file:",
-         f"common = {' '.join(COMMON)}", f"gameflags = {' '.join(GAME + OPT[args.opt])}",
+         f"common = {common}",
+         # (clang-cl has no /Zc:forScope-: tools/clangcc.py moves the loops' variables out instead)
+         f"gameflags = {' '.join([f for f in GAME if not (clang and f == '/Zc:forScope-')] + OPT[args.opt])}",
          f"portflags = {' '.join(PORT)} /O2", "",
-         "rule cc", "  command = $py tools/vsrun.py cl $common $flags /showIncludes /Fo$out $in",
-         "  deps = msvc", "  description = cl $in", "",
+         *compile_rules,
          "rule canon",
          "  command = $py tools/canon.py config/symbols.json build/canon @build/objects.rsp --report build/canon.txt",
          "  rspfile = build/objects.rsp", "  rspfile_content = $in_newline", "  restat = 1",
          "  description = canon (one name per game address, the game's data in order)", "",
-         "rule rc", "  command = $py tools/vsrun.py rc /nologo /c932 /Ibuild/res /fo$out $in", "  description = rc $in", "",
+         "rule rc", rc_rule, "  description = rc $in", "",
          "rule link",
-         f"  command = $py tools/vsrun.py link {' '.join(LINK)} /OUT:$out /PDB:build/bin/ADVcore.pdb "
-         f"/MAP:build/ADVcore.map @build/link.rsp",
+         link_rule + "/MAP:build/ADVcore.map @build/link.rsp",
          "  rspfile = build/link.rsp", f"  rspfile_content = $in_newline {' '.join(LIBS)}",
          "  description = link $out", "",
          "rule configure", f"  command = $py tools/configure.py --orig \"{orig}\" --opt {args.opt}"
-         + (f' --vs "{args.vs}"' if args.vs else ""), "  generator = 1", "  description = configure", "",
+         + (f' --vs "{args.vs}"' if args.vs else "") + again, "  generator = 1", "  description = configure", "",
          "build build.ninja: configure | tools/configure.py", ""]
     objs = []
     for src in game:
         obj = f"build/obj/{src.stem}.obj"
         objs.append(obj)
-        n += [f"build {obj}: cc game/src/{src.name}", "  flags = $gameflags"]
+        n += [f"build {obj}: {'gamecc' if clang else 'cc'} game/src/{src.name}"
+              + (" | tools/clangcc.py" if clang else ""),
+              "  flags = $gameflags" + (" /O2 /Ob0" if clang and src.name in CLANG_OPTIMISED else "")]
     for src in port:
         obj = f"build/obj/port_{src.stem}.obj"
         objs.append(obj)
@@ -124,7 +183,7 @@ def main() -> int:
           f"build build/bin/ADVcore.exe | build/ADVcore.map: link {' '.join(canon)} build/res/advcore.res",
           "default build/bin/ADVcore.exe", ""]
     (ROOT / "build.ninja").write_text("\n".join(n), encoding="utf-8")
-    print(f"configured: {len(game)} game files, {len(port)} port files, --opt {args.opt}; now run ninja")
+    print(f"configured: {len(game)} game files, {len(port)} port files, --opt {args.opt}, {args.toolchain}; now run ninja")
     return 0
 
 

@@ -111,6 +111,44 @@ BOOL WINAPI Port_PeekMessageA(LPMSG message, HWND window, UINT first, UINT last,
     return found;
 }
 
+/* What the font measures: the part of its line it keeps for spacing above the letters (MS Gothic: none); and,
+   if asked, its "average character's width" (what a font is asked for by) and a Japanese character's. */
+static int Leading(HFONT font, int* average = 0, int* full = 0)
+{
+    HDC dc = CreateCompatibleDC(0);
+    HGDIOBJ old = SelectObject(dc, font);
+    TEXTMETRICW metrics;
+    SIZE size = { 0, 0 };
+    int leading = 0;
+    if (GetTextMetricsW(dc, &metrics)) {
+        leading = metrics.tmInternalLeading;
+        if (average) *average = metrics.tmAveCharWidth;
+    }
+    if (full && GetTextExtentPoint32W(dc, L"\x3042", 1, &size)) *full = size.cx;
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    return leading;
+}
+
+static int CALLBACK FontFound(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM found)
+{
+    *(bool*)found = true;
+    return 0;
+}
+
+static bool Installed(const wchar_t* face)
+{
+    LOGFONTW ask;
+    memset(&ask, 0, sizeof(ask));
+    ask.lfCharSet = DEFAULT_CHARSET;
+    lstrcpynW(ask.lfFaceName, face, LF_FACESIZE);
+    bool found = false;
+    HDC dc = CreateCompatibleDC(0);
+    EnumFontFamiliesExW(dc, &ask, FontFound, (LPARAM)&found, 0);
+    DeleteDC(dc);
+    return found;
+}
+
 HFONT WINAPI Port_CreateFontIndirectA(const LOGFONTA* font)
 {
     LOGFONTW wide;
@@ -120,28 +158,111 @@ HFONT WINAPI Port_CreateFontIndirectA(const LOGFONTA* font)
     /* The game's text is drawn on a colour-keyed surface in 16-bit colour: as in 2003, no smoothing (ClearType's
        coloured edges would show against the key). */
     if (wide.lfQuality == DEFAULT_QUALITY) wide.lfQuality = NONANTIALIASED_QUALITY;
-    return CreateFontIndirectW(&wide);
+    HFONT made = CreateFontIndirectW(&wide);
+    /* The game names its font, MS Gothic, by the height of a line (24) and half a character's width (12). In MS
+       Gothic the letters fill the line, so they are 24 high, and every half-width character (a space, a digit) is
+       half a Japanese one: the game centres its menus with spaces. Where MS Gothic isn't (Wine), the font that
+       stands in may keep part of its line for spacing (Noto Sans CJK: a third), so that the letters come out that
+       much smaller, and may give each character a width of its own. A font that keeps none of its line (IPA
+       Gothic, standing in) is taken as it is. Otherwise:
+       - a font of fixed width is looked for by name, in the order of how like MS Gothic they are;
+       - it, or failing one the stand-in, is asked for by the height of its letters. Its lines are then taller
+         than the game reckons with: StandIn (below) has the text functions answer for that;
+       - and by the width that makes a Japanese character twice the width the game names (fonts differ in what
+         they call their average width: for some it is the Japanese character's, for some half of it).
+       With MS Gothic there, nothing of this happens. */
+    if (made && wide.lfHeight > 0 && Leading(made) > 0) {
+        static const wchar_t* const like[] = {
+            L"IPAGothic", L"IPA\x30b4\x30b7\x30c3\x30af", L"TakaoGothic", L"VL Gothic", L"VL \x30b4\x30b7\x30c3\x30af",
+            L"Sazanami Gothic", L"Kochi Gothic", L"Noto Sans Mono CJK JP", L"Source Han Code JP", L"Source Han Mono",
+        };
+        DeleteObject(made);
+        LOGFONTW ask = wide;
+        ask.lfWidth = 0;
+        for (int i = 0; i < (int)(sizeof(like) / sizeof(like[0])); ++i) {
+            if (!Installed(like[i])) continue;
+            lstrcpynW(ask.lfFaceName, like[i], LF_FACESIZE);
+            ask.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;
+            PortLog("Font: %ls stands in for MS Gothic\n", like[i]);
+            break;
+        }
+        made = CreateFontIndirectW(&ask);
+        if (made && Leading(made) > 0) {
+            DeleteObject(made);
+            ask.lfHeight = -ask.lfHeight;
+            made = CreateFontIndirectW(&ask);
+        }
+        int average = 0, full = 0;
+        if (made && wide.lfWidth > 0) Leading(made, &average, &full);
+        if (average > 0 && full > 0 && full != wide.lfWidth * 2) {
+            DeleteObject(made);
+            ask.lfWidth = (average * wide.lfWidth * 2 + full / 2) / full;
+            made = CreateFontIndirectW(&ask);
+        }
+    }
+    return made;
+}
+
+/* Whether the font in dc is one Port_CreateFontIndirectA asked for again by its letters' height (a stand-in for
+   MS Gothic; the game's own requests are all by the line's height, which is positive): the line's height the
+   game wanted, or 0. *shift is how much lower the stand-in sets its letters in its line than MS Gothic, whose
+   line is 220/256 above the base line: the game's places for text are MS Gothic's. */
+static int StandIn(HDC dc, int* shift)
+{
+    LOGFONTW font;
+    TEXTMETRICW metrics;
+    *shift = 0;
+    if (!GetObjectW(GetCurrentObject(dc, OBJ_FONT), sizeof(font), &font) || font.lfHeight >= 0) return 0;
+    if (GetTextMetricsW(dc, &metrics)) *shift = metrics.tmAscent - (-font.lfHeight * 220 + 128) / 256;
+    return -font.lfHeight;
+}
+
+/* Text drawn with a background (the game draws each character's shadow so, in the surface's see-through colour,
+   which wipes the character's place first): a stand-in's line is taller than the game's, and its background
+   would wipe into the lines above and below. The place MS Gothic would have covered is filled instead, and
+   the text then drawn without a background. Returns the mode to put back, or 0. */
+static int OwnBackground(HDC dc, int x, int y, int width, int height)
+{
+    if (GetBkMode(dc) != OPAQUE) return 0;
+    RECT place = { x, y, x + width, y + height };
+    ExtTextOutW(dc, x, y, ETO_OPAQUE, &place, L"", 0, 0);   /* (fills the place with the background colour) */
+    SetBkMode(dc, TRANSPARENT);
+    return OPAQUE;
 }
 
 LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, int tabs, const INT* stops, int origin)
 {
-    int length;
+    int length, shift;
     const wchar_t* wide = PortWide(text, count, &length);
-    return TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin);
+    int height = StandIn(dc, &shift);
+    if (!height) return TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin);
+    int mode = OwnBackground(dc, x, y, LOWORD(GetTabbedTextExtentW(dc, wide, length, tabs, stops)), height);
+    LONG size = TabbedTextOutW(dc, x, y - shift, wide, length, tabs, stops, origin);
+    if (mode) SetBkMode(dc, mode);
+    return MAKELONG(LOWORD(size), height);
 }
 
 DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs, const INT* stops)
 {
-    int length;
+    int length, shift;
     const wchar_t* wide = PortWide(text, count, &length);
-    return GetTabbedTextExtentW(dc, wide, length, tabs, stops);
+    int height = StandIn(dc, &shift);
+    DWORD size = GetTabbedTextExtentW(dc, wide, length, tabs, stops);
+    return height ? MAKELONG(LOWORD(size), height) : size;   /* (the game steps down a line by this height) */
 }
 
 BOOL WINAPI Port_TextOutA(HDC dc, int x, int y, LPCSTR text, int count)
 {
-    int length;
+    int length, shift;
     const wchar_t* wide = PortWide(text, count, &length);
-    return TextOutW(dc, x, y, wide, length);
+    int height = StandIn(dc, &shift);
+    if (!height) return TextOutW(dc, x, y, wide, length);
+    SIZE size = { 0, 0 };
+    GetTextExtentPoint32W(dc, wide, length, &size);
+    int mode = OwnBackground(dc, x, y, size.cx, height);
+    BOOL drawn = TextOutW(dc, x, y - shift, wide, length);
+    if (mode) SetBkMode(dc, mode);
+    return drawn;
 }
 
 int WINAPI Port_MessageBoxA(HWND owner, LPCSTR text, LPCSTR caption, UINT type)

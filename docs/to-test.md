@@ -63,8 +63,13 @@ as the original has it unless it can go wrong.
   (the theatre on foot, battles, the minigames, which have cursors of their own and were not changed).
 - Linux with Wine (2026-11-24, Wine 10, Ubuntu 26.04 under WSL): started, played into a new game and into battle
   0's opening with a test's input, text right with IPA Gothic. Not done: listening to the sound, a real pad, a
-  long session, full screen (Alt+Enter), a Linux that isn't WSL, the installer from a DVD mounted there, and
-  what the text looks like with no Japanese font installed.
+  long session, full screen (Alt+Enter), the installer from a DVD mounted there, and what the text looks like
+  with no Japanese font installed.
+- Text with another font than MS Gothic (`Port_CreateFontIndirectA`, `StandIn` in `port/win.cpp`). On a Linux
+  of its own the text was a third smaller and the title's menu off centre (Wine's stand-in there). Reproduced
+  under WSL with only Noto Sans CJK installed, and mended: the title's menu and a three-line message then look
+  as with MS Gothic. To look at on that Linux: the same two screens, the save menu, the battle's windows, a
+  minigame's text (its font is another size), and the trust panels.
 - A game pad in the hand (`port/dinput.cpp`). Only a test's pretended presses were tried (`gamerun.py --pad`: A
   starts a game and goes through messages, down and the triggers register). To try: an XInput pad's buttons and
   both its directional pad and left stick; plugging it in and out while the game runs; the options' pad

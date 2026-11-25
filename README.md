@@ -52,6 +52,34 @@ ninja
 `--orig` is your copy of the original program: the unprotected `ADVcore.exe`, 1,388,544 bytes, SHA-256
 `2a5c088e...dddd1d9` (the same file the decompilation builds against). The result is `build/bin/ADVcore.exe`.
 
+### On Linux, with clang
+
+The same Windows program can be built without Windows or Visual Studio, by LLVM's `clang-cl`, `lld-link` and
+`llvm-rc` (Debian and Ubuntu: `sudo apt install clang lld llvm ninja-build python3`):
+
+```
+python3 tools/configure.py --orig PATH/TO/ADVcore.exe \
+    --winsdk-include CRT/include --winsdk-include SDK/include/ucrt --winsdk-include SDK/include/shared --winsdk-include SDK/include/um \
+    --winsdk-lib CRT/lib/x86 --winsdk-lib SDK/lib/ucrt/x86 --winsdk-lib SDK/lib/um/x86
+ninja
+```
+
+What it can't do without is the headers and libraries of Visual C++'s runtime and of the Windows SDK (x86), which
+are Microsoft's: `--winsdk-include` and `--winsdk-lib` name their folders. They can be the folders of a Windows
+installation with Visual Studio (tried: Visual Studio 2019's and the SDK 10.0.16299's, read from WSL), or what
+[xwin](https://github.com/Jake-Shadle/xwin) downloads from Microsoft under its licence (tried: xwin 0.10,
+`xwin --accept-license --arch x86 splat --output DIR`, which gives `DIR/crt/include`, `DIR/crt/lib/x86`,
+`DIR/sdk/include/{ucrt,shared,um}` and `DIR/sdk/lib/{ucrt,um}/x86`).
+
+The game's source is Visual C++ 6's C++, and clang-cl refuses some of it. `tools/clangcc.py` compiles each of
+the game's files, and where clang objects, a copy with those places rewritten (`build/clang/`; `game/` is not
+touched): loop variables used after their loop, functions declared again with another result, strings given
+to `void*`, some inline assembly, and the 30 functions of `config/void_results.json` (clang drops the call whose
+result they leave in eax; their copy moves it there outright). The top of that file has the details.
+
+The result is another program than Visual Studio's build of the same source: see [What isn't
+done](#what-isnt-done) for how far it was tried.
+
 ## Installing
 
 The installer sets a game folder up from your own copy, without the DVD's installer (which wants an old
@@ -149,12 +177,16 @@ the title, a new game, a battle's opening, text, the game pad's and the mouse's 
 case-sensitive disk. Sound decodes without error but was not listened to there.
 
 - Needs: Wine with its 32-bit part, and a Japanese font for the game's text (Wine draws it with the system's).
+  The game asks for MS Gothic. Where that isn't, the port looks for a fixed-width Japanese font itself (IPA
+  Gothic, Takao Gothic, VL Gothic, Noto Sans Mono CJK JP and others) and sizes and places its text as MS
+  Gothic's: without that, a stand-in such as Noto Sans CJK drew the text a third smaller and off centre.
+  `port.log` (`-log`) names the font taken.
   On Debian and Ubuntu: `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine
   wine32:i386 fonts-ipafont-gothic`. For the installer's windows also `python3-tk`.
 - Install as on Windows: `./install.sh` (the windows) or `python3 tools/install.py SOURCE FOLDER`. The
   Requirements step checks for Wine and the font. Besides the programs it writes `sakura1.sh` into the game's
   folder: `./sakura1.sh [options]` starts the game (`wine ADVcore.exe`, from that folder).
-- The port's program itself comes from a build on Windows (`build/bin/ADVcore.exe`).
+- The port's program itself is built on Windows, or on Linux with clang (see [Building](#building)).
 - `tools/portsend.cpp` is a small Windows program that sends a running port the test input `gamerun.py` sends
   (keys, pad buttons, clicks, a picture of the screen), for tests under Wine, where `gamerun.py` (a Windows
   debugger) doesn't run.
@@ -222,10 +254,14 @@ objects before the link:
   are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
   could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
 - **Game pads**: tried only with a test's pretended button presses, not yet with a pad in the hand.
-- **Linux**: played with Wine (see [Linux](#linux)), not a program of Linux's own, and not built there: the
-  build needs Visual Studio. A native one would mean compiling the decompilation's source, which is written for
-  Visual C++ and 32-bit Windows, with another compiler, and replacing the window, GDI text, DirectSound and the
-  Windows audio codecs.
+- **Linux**: played with Wine (see [Linux](#linux)), not a program of Linux's own. It can be built there, with
+  clang, as a Windows program. A native one would mean replacing the window, GDI text, DirectSound and the
+  Windows audio codecs, and a 32-bit Linux build of the game's source.
+- **The clang build**: swept (`tools/sweep.py --exe ... --map ...`) with the same result as Visual Studio's, every
+  script and battle starting, and its data laid out as the original's (`tools/layout.py`); under Wine played into
+  a new game and a battle's opening. Not played by hand. Its game files are built without optimisation
+  (`--opt od`, its default): optimised, clang reasons from the sizes of globals the game reads past on purpose,
+  and 13 of the 27 battles crashed at their start.
 - **An English translation.**
 
 ## Layout
@@ -236,7 +272,7 @@ objects before the link:
   classes), and the ones that put the port's functions in place of Windows'.
 - `config/symbols.json`: the decompilation's name for each address.
 - `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
-  `gamerun.py`), `sync_decomp.py`, and the installer (`install.py` and `install_gui.py`, with `iscab.py` and `vcdiff.py`; `config/files.txt` is
+  `gamerun.py`), the build with clang (`clangcc.py`, `rcutf8.py`), `sync_decomp.py`, and the installer (`install.py` and `install_gui.py`, with `iscab.py` and `vcdiff.py`; `config/files.txt` is
   the list of the game's files they check against).
 - `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
 

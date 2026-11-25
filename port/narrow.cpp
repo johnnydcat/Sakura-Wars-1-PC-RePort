@@ -33,6 +33,8 @@ extern "C" NarrowStack* __cdecl Port_NarrowAlloc(void)
 }
 
 extern "C" void Port_NarrowLeave(void);
+/* (its address through a variable: clang's assembler spells `offset Port_NarrowLeave` without the name's underscore) */
+static void (*s_leave)(void) = Port_NarrowLeave;
 
 /* on entry: [esp] how to widen, [esp+4] the function, [esp+8] the caller's return address, then the arguments;
    ecx and edx may hold arguments (thiscall, fastcall) and are kept */
@@ -57,7 +59,8 @@ extern "C" __declspec(naked) void Port_NarrowEnter(void)
         mov [eax + 8 + ecx * 8], edx
         inc ecx
         mov [eax], ecx
-        mov dword ptr [esp + 16], offset Port_NarrowLeave
+        mov edx, s_leave
+        mov [esp + 16], edx
         pop edx
         pop ecx
         add esp, 4                      /* (how to widen) */
