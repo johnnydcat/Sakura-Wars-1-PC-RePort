@@ -369,6 +369,8 @@ def build(original: bytes, ui, accepted: bool = False, sdk: Path | None = None) 
         raise BuildError(f"the work folder {work} can't be written: {e.strerror}") from None
     with log:
         log.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {package() or 'a checkout'}\n")
+        if sdk is None and sdk_lacks(sdk_default()) and not accepted:   # (said before anything is unpacked)
+            fetch_sdk(None, ui, log, False)
         tools, xwin = toolchain(ui)
         if sdk is not None:
             if sdk_lacks(sdk):
