@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""The Saturn discs' movies (the file SAKURA4: Sega FILM files one after another, Cinepak video) and the subtitles
+the English translation drew into them.
+
+    python tools/saturn_film.py list DISC.iso
+    python tools/saturn_film.py frames DISC.iso MOVIE OUT_FOLDER [--every N] [--from S] [--to S]
+    python tools/saturn_film.py subtitles ORIGINAL.iso TRANSLATED.iso OUT_FOLDER [--movie N ...] [--jobs N]
+    python tools/saturn_film.py srt TIMINGS.csv TEXT.txt OUT.srt [--offset SECONDS] [--scale FACTOR]
+
+The translation has no subtitle text: its movies are the original's encoded again with the words drawn in the
+picture (SAKURA4 keeps its size and every movie its place; 26 of disc 1's 31 movies and most of disc 2's differ).
+`subtitles` decodes each changed movie from both discs, finds where the translated one has text the original
+hasn't (dark letters edged in white, low in the picture, standing still), and writes for each movie a timing
+table (MOVIEnnn.csv: cue, start and end in seconds), a picture of every cue's text (MOVIEnnn_NN.png, sheets of
+twelve, each cue with its number and start) and MOVIEnnn.txt to type the text into. The movies are named as the
+PC game's: disc 1's Nth is MOVIE0NN.MPG, disc 2's MOVIE1NN.MPG (--first 100), the same pictures at the same
+lengths (within a few tenths of a second). `srt` joins a timing table with the typed text (one cue a paragraph:
+its number alone on a line, then its lines; a cue left empty is left out, which is how a false cue is dropped;
+"N-M" as the number line makes one subtitle of cues N to M, for a text that a change of scene cut in two) into
+a SubRip file for the port (ENGLISH\\MOVIE\\MOVIEnnn.srt); --offset and --scale move the times if the PC's movie
+doesn't start or run as the Saturn's.
+
+The FILM file: "FILM", the header's length, "1.08"; "FDSC": the codec ("cvid"), height, width, sound; "STAB": the
+ticks a second, the count of chunks, then 16 bytes a chunk: its offset after the header, its length, its time in
+ticks (0xFFFFFFFF: sound; the top bit set: not a key frame), its duration. Cinepak as everywhere, but for 2 more
+bytes in each frame's header. Only the brightness is decoded here (enough to read text). Standard library only.
+"""
+import argparse
+import csv
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from saturn_iso import Iso      # noqa: E402
+
+MOVIES = "SAKURA4"
+
+
+class Film:
+    def __init__(self, iso: Iso, offset: int):
+        self.iso, self.offset = iso, offset
+        head = iso.read(MOVIES, offset, 16)
+        if head[:4] != b"FILM":
+            raise ValueError("no FILM here")
+        self.header = struct.unpack(">I", head[4:8])[0]
+        data = iso.read(MOVIES, offset, self.header)
+        self.codec = data[24:28]
+        self.height, self.width = struct.unpack(">II", data[28:36])
+        self.channels, self.bits = data[37], data[38]
+        self.rate = struct.unpack(">H", data[40:42])[0]
+        at = data.find(b"STAB")
+        self.ticks, count = struct.unpack(">II", data[at + 8:at + 16])
+        self.video = []     # (offset in SAKURA4, length, seconds, key frame)
+        end = 0
+        for i in range(count):
+            where, length, time, duration = struct.unpack(">IIII", data[at + 16 + i * 16:at + 32 + i * 16])
+            end = max(end, where + length)
+            if time != 0xFFFFFFFF:
+                self.video.append((offset + self.header + where, length, (time & 0x7FFFFFFF) / self.ticks,
+                                   not time & 0x80000000))
+        self.size = self.header + end
+        self.duration = self.video[-1][2] + (self.video[-1][2] - self.video[-2][2]) if len(self.video) > 1 else 0.0
+
+    def frames(self):
+        """Each frame's (seconds, rows): the brightness, `height` rows of `width` bytes (the same list each time)."""
+        decoder = Cinepak(self.width, self.height)
+        for where, length, seconds, _ in self.video:
+            decoder.decode(self.iso.read(MOVIES, where, length))
+            yield seconds, decoder.rows
+
+
+def films(iso: Iso) -> list[Film]:
+    """The movies of a disc, in the order they are in the file."""
+    out = []
+    size = iso.files[MOVIES][1]
+    at = 0
+    while at < size:
+        if iso.read(MOVIES, at, 4) == b"FILM":
+            film = Film(iso, at)
+            out.append(film)
+            at += (film.size + 2047) // 2048 * 2048
+        else:
+            at += 2048
+    return out
+
+
+class Cinepak:
+    """Cinepak's brightness only: the rows of the picture, kept from frame to frame."""
+
+    def __init__(self, width: int, height: int):
+        self.width, self.height = width, height
+        self.rows = [bytearray(width) for _ in range(height)]
+        self.v1 = []    # a strip's codebooks: 256 entries of 4 bytes of brightness
+        self.v4 = []
+
+    def decode(self, data: bytes) -> None:
+        flags = data[0]
+        strips = struct.unpack(">H", data[8:10])[0]
+        at = 12             # (10, and the Saturn's 2 more)
+        y0 = 0
+        for i in range(strips):
+            if at + 12 > len(data):
+                break
+            size = int.from_bytes(data[at + 1:at + 4], "big")
+            y1, x1, y2, x2 = struct.unpack(">HHHH", data[at + 4:at + 12])
+            if y1 == 0:
+                y1, y2 = y0, y0 + y2
+            while len(self.v1) <= i:
+                self.v1.append([bytes(4)] * 256)
+                self.v4.append([bytes(4)] * 256)
+            if i > 0 and not flags & 1:
+                self.v1[i] = list(self.v1[i - 1])
+                self.v4[i] = list(self.v4[i - 1])
+            self.strip(i, data[at + 12:at + size], x1, y1, min(x2, self.width), min(y2, self.height))
+            at += size
+            y0 = y2
+
+    def strip(self, index: int, data: bytes, x1: int, y1: int, x2: int, y2: int) -> None:
+        at = 0
+        while at + 4 <= len(data):
+            kind = data[at]
+            size = int.from_bytes(data[at + 1:at + 4], "big")
+            if size < 4:
+                break
+            body = data[at + 4:at + size]
+            at += size
+            if kind & 0xF0 == 0x20:
+                self.codebook(self.v1[index] if kind & 2 else self.v4[index], kind, body)
+            elif kind & 0xF0 == 0x30:
+                self.vectors(index, kind, body, x1, y1, x2, y2)
+
+    @staticmethod
+    def codebook(book: list, kind: int, data: bytes) -> None:
+        n = 4 if kind & 4 else 6
+        at = 0
+        if kind & 1:
+            i = 0
+            while i < 256 and at + 4 <= len(data):
+                flag = int.from_bytes(data[at:at + 4], "big")
+                at += 4
+                for bit in range(31, -1, -1):
+                    if i >= 256:
+                        break
+                    if flag >> bit & 1:
+                        if at + n > len(data):
+                            return
+                        book[i] = data[at:at + 4]
+                        at += n
+                    i += 1
+        else:
+            i = 0
+            while i < 256 and at + n <= len(data):
+                book[i] = data[at:at + 4]
+                at += n
+                i += 1
+
+    def vectors(self, index: int, kind: int, data: bytes, x1: int, y1: int, x2: int, y2: int) -> None:
+        v1, v4 = self.v1[index], self.v4[index]
+        rows = self.rows
+        at = 0
+        flag = 0
+        mask = 0
+        selective, only_v1 = kind & 1, kind & 2
+        size = len(data)
+        try:
+            for y in range(y1, y2, 4):
+                if y + 4 > self.height:
+                    break
+                r0, r1, r2, r3 = rows[y], rows[y + 1], rows[y + 2], rows[y + 3]
+                for x in range(x1, x2, 4):
+                    if selective:
+                        mask >>= 1
+                        if not mask:
+                            flag = int.from_bytes(data[at:at + 4], "big"); at += 4
+                            mask = 0x80000000
+                            if at > size:
+                                return
+                        if not flag & mask:
+                            continue
+                    if only_v1:
+                        small = True
+                    else:
+                        mask >>= 1
+                        if not mask:
+                            flag = int.from_bytes(data[at:at + 4], "big"); at += 4
+                            mask = 0x80000000
+                            if at > size:
+                                return
+                        small = not flag & mask
+                    if small:
+                        e = v1[data[at]]; at += 1
+                        top = bytes((e[0], e[0], e[1], e[1]))
+                        low = bytes((e[2], e[2], e[3], e[3]))
+                        r0[x:x + 4] = top; r1[x:x + 4] = top; r2[x:x + 4] = low; r3[x:x + 4] = low
+                    else:
+                        a, b, c, d = v4[data[at]], v4[data[at + 1]], v4[data[at + 2]], v4[data[at + 3]]
+                        at += 4
+                        r0[x:x + 4] = a[0:2] + b[0:2]; r1[x:x + 4] = a[2:4] + b[2:4]
+                        r2[x:x + 4] = c[0:2] + d[0:2]; r3[x:x + 4] = c[2:4] + d[2:4]
+        except IndexError:
+            pass
+
+
+# ---------------------------------------------------------------------------------------------------- pictures
+
+def png_grey(path, width: int, height: int, rows) -> None:
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    raw = b"".join(b"\0" + bytes(row) for row in rows)
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+_FONT = {"0": "111101101101111", "1": "010110010010111", "2": "111001111100111", "3": "111001111001111",
+         "4": "101101111001001", "5": "111100111001111", "6": "111100111101111", "7": "111001001001001",
+         "8": "111101111101111", "9": "111101111001111", ".": "000000000000010", "-": "000000111000000",
+         " ": "000000000000000"}
+
+
+def label(rows, x: int, y: int, text: str, scale: int = 2) -> None:
+    for n, letter in enumerate(text):
+        bits = _FONT.get(letter, _FONT[" "])
+        for i, bit in enumerate(bits):
+            for dy in range(scale):
+                for dx in range(scale):
+                    px, py = x + (n * 4 + i % 3) * scale + dx, y + (i // 3) * scale + dy
+                    if py < len(rows) and px < len(rows[py]):
+                        rows[py][px] = 255 if bit == "1" else 0
+
+
+# ---------------------------------------------------------------------------------------------------- subtitles
+
+BRIGHT = 200        # a subtitle's edge is at least this bright in the translated movie, its letters under DARK
+DARK = 70
+QUIET = 12          # this many pixels of text the original hasn't make a frame "with text"
+
+_IS_BRIGHT = bytes(1 if v >= BRIGHT else 0 for v in range(256))
+_NOT_BRIGHT = bytes(1 if v < BRIGHT - 50 else 0 for v in range(256))
+_IS_DARK = bytes(1 if v <= DARK else 0 for v in range(256))
+_NOT_DARK = bytes(1 if v > DARK + 50 else 0 for v in range(256))
+
+
+def text_mask(en_rows, jp_rows, top: int, bottom: int) -> tuple[int, bytes]:
+    """The pixels of rows top..bottom that the translated frame has bright (or dark) and the original's clearly
+    hasn't: the drawn text (dark letters edged in white). (Their count, a byte a pixel.)"""
+    count = 0
+    parts = []
+    for y in range(top, bottom):
+        en, jp = bytes(en_rows[y]), bytes(jp_rows[y])
+        n = len(en)
+        row = ((int.from_bytes(en.translate(_IS_BRIGHT), "little") & int.from_bytes(jp.translate(_NOT_BRIGHT), "little"))
+               | (int.from_bytes(en.translate(_IS_DARK), "little") & int.from_bytes(jp.translate(_NOT_DARK), "little"))
+               ).to_bytes(n, "little")
+        count += row.count(1)
+        parts.append(row)
+    return count, b"".join(parts)
+
+
+def find_cues(en: Film, jp: Film, region: float = 0.36):
+    """The translated movie's subtitles: [start, end, the frame's rows at their middle], from the frames where it
+    has bright text low in the picture that the original hasn't. A cue ends when the text goes or changes."""
+    top = int(en.height * (1 - region))
+    cues = []
+    current = None      # [start, last, mask, frames kept]
+    jp_frames = jp.frames()
+    last_time = 0.0
+    for seconds, rows in en.frames():
+        try:
+            _, jp_rows = next(jp_frames)
+        except StopIteration:
+            break
+        count, mask = text_mask(rows, jp_rows, top, en.height)
+        step = seconds - last_time
+        last_time = seconds
+        if count >= QUIET:
+            same = False
+            if current:
+                both = (int.from_bytes(mask, "little") & int.from_bytes(current[2], "little")).to_bytes(len(mask), "little").count(1)
+                same = both * 10 >= min(count, current[5]) * 6      # most of the text is where it was
+            if same:
+                current[1] = seconds
+                if count > current[5]:
+                    current[2], current[5] = mask, count
+                    current[3] = [bytearray(r) for r in rows]
+                continue
+            if current:
+                cues.append(current)
+            current = [seconds, seconds, mask, [bytearray(r) for r in rows], step, count]
+        elif current:
+            cues.append(current)
+            current = None
+    if current:
+        cues.append(current)
+    frame = en.video[1][2] - en.video[0][2] if len(en.video) > 1 else 1 / 15
+    out = []
+    for start, last, mask, rows, _, count in cues:
+        if last - start < 0.3:      # a flash of white, not text
+            continue
+        out.append((start, last + frame, rows, mask))
+    return out, top
+
+
+def write_cues(folder: Path, name: str, film: Film, cues, top: int, per_sheet: int = 12) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / f"{name}.csv", "w", newline="", encoding="utf-8") as out:
+        writer = csv.writer(out)
+        writer.writerow(["cue", "start", "end"])
+        for i, (start, end, _, _) in enumerate(cues, 1):
+            writer.writerow([i, f"{start:.3f}", f"{end:.3f}"])
+    # the pictures: the lower part of the frame at twice its size, a number beside it
+    crop = film.height - top
+    for sheet in range(0, len(cues), per_sheet):
+        group = cues[sheet:sheet + per_sheet]
+        width = film.width * 2 + 60
+        rows = []
+        for i, (start, end, frame, _) in enumerate(group, sheet + 1):
+            block = [bytearray(width) for _ in range(crop * 2 + 4)]
+            for y in range(crop):
+                line = bytes(frame[top + y])
+                doubled = bytearray(len(line) * 2)
+                doubled[0::2] = line; doubled[1::2] = line
+                block[y * 2][60:] = doubled
+                block[y * 2 + 1][60:] = doubled
+            label(block, 2, 4, str(i), 3)
+            label(block, 2, 26, f"{start:.1f}", 2)
+            rows += block
+        png_grey(folder / f"{name}_{sheet // per_sheet + 1:02}.png", width, len(rows), rows)
+
+
+def subtitles_job(job):
+    original, translated, index, out, first = job
+    jp, en = films(Iso(original))[index], films(Iso(translated))[index]
+    cues, top = find_cues(en, jp)
+    name = f"MOVIE{first + index:03}"       # the PC game's name for it
+    write_cues(Path(out), name, en, cues, top)
+    template = Path(out) / f"{name}.txt"
+    if not template.exists():               # where the text is typed: never written over
+        template.write_text("".join(f"{i}\n\n\n" for i in range(1, len(cues) + 1)), encoding="utf-8")
+    return index, len(cues), en.duration
+
+
+def differs(a: Film, b: Film) -> bool:
+    for (wa, la, _, _), (wb, lb, _, _) in zip(a.video[:40], b.video[:40]):
+        if la != lb or a.iso.read(MOVIES, wa, la) != b.iso.read(MOVIES, wb, lb):
+            return True
+    step = max(1, len(a.video) // 60)
+    for (wa, la, _, _), (wb, lb, _, _) in zip(a.video[::step], b.video[::step]):
+        if la != lb or a.iso.read(MOVIES, wa, la) != b.iso.read(MOVIES, wb, lb):
+            return True
+    return False
+
+
+def read_text(path: Path) -> dict:
+    """The typed text: a cue's number (or N-M) alone on a line, then its lines: (first, last) -> text."""
+    cues = {}
+    number = None
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.rstrip()
+        first, _, last = line.strip().partition("-")
+        if first.isdigit() and (not last or last.isdigit()):
+            number = (int(first), int(last or first))
+            cues[number] = []
+        elif line and number is not None:
+            cues[number].append(line)
+    return {n: "\n".join(lines) for n, lines in cues.items() if lines}
+
+
+def stamp(seconds: float) -> str:
+    ms = max(0, round(seconds * 1000))
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    c = commands.add_parser("list"); c.add_argument("iso")
+    c = commands.add_parser("frames"); c.add_argument("iso"); c.add_argument("movie", type=int); c.add_argument("out")
+    c.add_argument("--every", type=int, default=15); c.add_argument("--from", dest="start", type=float, default=0)
+    c.add_argument("--to", dest="end", type=float, default=1e9)
+    c = commands.add_parser("subtitles"); c.add_argument("original"); c.add_argument("translated"); c.add_argument("out")
+    c.add_argument("--movie", type=int, action="append"); c.add_argument("--jobs", type=int, default=1)
+    c.add_argument("--first", type=int, default=0,
+                   help="the PC movie's number that the disc's first is: 0 for disc 1, 100 for disc 2")
+    c = commands.add_parser("srt"); c.add_argument("timings"); c.add_argument("text"); c.add_argument("out")
+    c.add_argument("--offset", type=float, default=0.0); c.add_argument("--scale", type=float, default=1.0)
+    args = parser.parse_args()
+    if args.command == "list":
+        for i, film in enumerate(films(Iso(args.iso))):
+            print(f"{i:2}  at {film.offset:#010x}  {film.size:9} bytes  {film.width}x{film.height}  "
+                  f"{len(film.video):5} frames  {film.duration:7.2f} s  {film.codec.decode()}  "
+                  f"sound {film.rate} Hz x{film.channels} {film.bits} bits")
+    elif args.command == "frames":
+        film = films(Iso(args.iso))[args.movie]
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for n, (seconds, rows) in enumerate(film.frames()):
+            if seconds > args.end:
+                break
+            if seconds >= args.start and n % args.every == 0:
+                png_grey(out / f"movie{args.movie:02}_{seconds:07.2f}.png", film.width, film.height, rows)
+    elif args.command == "subtitles":
+        a, b = films(Iso(args.original)), films(Iso(args.translated))
+        which = args.movie if args.movie else [i for i in range(len(a)) if differs(a[i], b[i])]
+        jobs = [(args.original, args.translated, i, args.out, args.first) for i in which]
+        if args.jobs > 1:
+            import multiprocessing
+            with multiprocessing.Pool(args.jobs) as pool:
+                results = list(pool.imap_unordered(subtitles_job, jobs))
+        else:
+            results = [subtitles_job(job) for job in jobs]
+        for index, count, duration in sorted(results):
+            print(f"movie {index:2}: {duration:7.2f} s, {count} cues")
+    else:
+        text = read_text(Path(args.text))
+        with open(args.timings, newline="", encoding="utf-8") as source:
+            rows = [(int(r["cue"]), float(r["start"]), float(r["end"])) for r in csv.DictReader(source)]
+        times = {cue: (start, end) for cue, start, end in rows}
+        lines = []
+        n = 0
+        for (first, last), words in sorted(text.items()):
+            if first not in times or last not in times:
+                print(f"cue {first}-{last}: not in {args.timings}")
+                continue
+            n += 1
+            start, end = times[first][0], times[last][1]
+            lines.append(f"{n}\n{stamp(start * args.scale + args.offset)} --> {stamp(end * args.scale + args.offset)}\n"
+                         f"{words}\n")
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text("\n".join(lines), encoding="utf-8")
+        print(f"{args.out}: {n} subtitles")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

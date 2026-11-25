@@ -122,7 +122,7 @@ Copy `build/bin/ADVcore.exe` into your game folder (the one with `SAKURA1`, `SAK
 and `SAVE`; `tools/install.py` does it), or point it at that folder:
 
 ```
-ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log]
+ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] [-scene CCPP] [-stage N] [-var N=V] [-mute] [-nopad] [-background] [-log] [-english]
 ```
 
 | Option | |
@@ -140,6 +140,7 @@ ADVcore.exe [-dir FOLDER] [-scale N] [-fullscreen] [-smooth] [-debug] [-unlock] 
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |
 | `-background` | the game keeps running while another window is active |
 | `-log` | writes the trace to `port.log` in the game's folder |
+| `-english` | the English patch's files: a file in the game folder's `ENGLISH` folder stands in for the game's own of the same path, and a movie is subtitled from `ENGLISH\MOVIE\<name>.srt` (see [docs/english-assets.md](docs/english-assets.md)) |
 
 ### Game pads
 
@@ -263,7 +264,12 @@ objects before the link:
   a new game and a battle's opening. Not played by hand. Its game files are built without optimisation
   (`--opt od`, its default): optimised, clang reasons from the sizes of globals the game reads past on purpose,
   and 13 of the 27 battles crashed at their start.
-- **An English translation.**
+- **An English translation.** In progress. For the pictures with text in them and the movies:
+  `tools/spr.py` (the game's `.SPR` pictures to PNG and back), `tools/english_set.py` (the 143 files to redraw,
+  with an index), `tools/saturn_iso.py` and `tools/saturn_film.py` (what the Saturn game's English translation
+  changed, and where its movies have subtitles), and `-english`, which loads the result.
+  [docs/english-assets.md](docs/english-assets.md) has the formats and the steps. No picture is redrawn yet and
+  no subtitle typed.
 
 ## Layout
 
