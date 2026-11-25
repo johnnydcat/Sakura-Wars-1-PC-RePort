@@ -37,7 +37,10 @@ class Iso:
             return self._read(lba * 2048, size)
         out = bytearray()
         while len(out) < size:
-            out += self._read(lba * self.sector + self.offset, 2048)
+            part = self._read(lba * self.sector + self.offset, 2048)
+            if not part:
+                raise ValueError("%s: the image ends before sector %d (cut short, or not a disc image)" % (self.file.name, lba))
+            out += part
             lba += 1
         return bytes(out[:size])
 

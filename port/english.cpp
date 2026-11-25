@@ -288,6 +288,9 @@ const wchar_t* PortEnglishString(const char* text, int count, int* length)
     if (!s_stringCount) return 0;
     String key;
     key.japanese = (char*)text; key.bytes = count < 0 ? lstrlenA(text) : count;
+    /* A single character is not looked up: the game draws its messages a character a call, and one of a message
+       still in Japanese would be taken for a program string of that one character. */
+    if (key.bytes <= 2) return 0;
     const String* found = (const String*)bsearch(&key, s_strings, s_stringCount, sizeof(String), CompareStrings);
     if (!found) return 0;
     if (length) *length = found->length;

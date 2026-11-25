@@ -274,7 +274,9 @@ def game_text(lines):
     for i, line in enumerate(lines):
         if i:
             out.append(b"$$")
-        line = line.replace(b"$$", b"$ $").replace(b"\xff", b"y")
+        while b"$$" in line:   # ("$$" is the game's new line)
+            line = line.replace(b"$$", b"$ $")
+        line = line.replace(b"\xff", b"y")[:254]   # (the game's rows for a choice's lines are 256 bytes)
         if len(line) & 1:
             line += b" "
         out.append(line)
@@ -305,6 +307,8 @@ def read_extra(paths):
             line = raw.rstrip("\r\n")
             if line.startswith("@"):
                 parts = line[1:].split()
+                if len(parts) < 2 or not parts[1].isdigit():
+                    raise SystemExit("%s: an @ line is `@SCENE NUMBER`, not %r" % (path, line))
                 entry = (parts[0], int(parts[1]), [])
                 out.append(entry)
             elif entry is not None and not line.startswith("#"):

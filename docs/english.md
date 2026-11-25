@@ -82,7 +82,7 @@ tiles, redrawn. Only two minigames have English strings in their programs (`MINI
 in a text encoding of their own on the Japanese side that was not worked out.
 
 So for these the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 514 strings with an empty English
-to fill in. The port draws any text that is exactly one of them as its English. What is filled in is kept when
+to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
 the tool runs again, and `--strings FILE` takes English from another file of the format:
 
 ```
