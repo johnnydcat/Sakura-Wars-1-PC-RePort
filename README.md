@@ -429,8 +429,8 @@ objects before the link:
 - **The clang build**: built optimised like Visual Studio's (`--opt o2`, the default), swept (`tools/sweep.py
   --exe ... --map ...`) with the same result as Visual Studio's, every script and battle starting but `0107`,
   and its data laid out as the original's (`tools/layout.py`); battle 4 run through its opening and its first
-  commands beside Visual Studio's build, with the same trace. Not played by hand, and under Wine only the
-  unoptimised build was (into a new game and a battle's opening). Before its code named the game's data by
+  commands beside Visual Studio's build, with the same trace. Not played by hand; under Wine it was
+  run by a test's input into battle 4 (its opening and first picture). Before its code named the game's data by
   address (see [On Linux, with clang](#on-linux-with-clang)), 13 of the 27 battles crashed at their start,
   and 39 functions in all had lost stores (a minigame, bosses' moves, battles' events: nothing a sweep
   reaches). That takes away what clang could make of the game's globals. It doesn't make the rest of the
