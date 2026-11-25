@@ -2,6 +2,7 @@
 """Set the game's folder up from your own copy: the DVD, or a folder the game is installed in.
 
     python tools/install.py SOURCE FOLDER [--xdelta PATCH] [--port EXE] [--force]
+                            [--build [--accept-ms-license] [--sdk DIR]]
 
 (tools/install_gui.py does the same in windows, a step at a time.)
 
@@ -18,6 +19,10 @@ which then gets only the programs. What it does:
   makes the one from the other with --xdelta. The result is checked (SHA-256) and written to FOLDER as
   ADVcore.original.exe: what tools/configure.py wants as --orig.
 - the port: build/bin/ADVcore.exe (or --port EXE), if it is built, is copied to FOLDER as ADVcore.exe.
+  --build builds it first, here, from this source and the original program, with clang (tools/portbuild.py: the
+  installer's packages bring the compiler, a checkout takes the one on the PATH). That needs Microsoft's headers
+  and libraries, which xwin downloads from Microsoft once you accept Microsoft's licence for them
+  (--accept-ms-license; https://go.microsoft.com/fwlink/?LinkId=2086102), or which --sdk DIR has already.
 
 It runs on Linux as well, where the port is played with Wine: there it also writes sakura1.sh into FOLDER, which
 starts the game.
@@ -36,9 +41,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import iscab  # noqa: E402
+import portbuild  # noqa: E402
 import vcdiff  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = portbuild.ROOT
 PORT = ROOT / "build" / "bin" / "ADVcore.exe"
 MANIFEST = ROOT / "config" / "files.txt"
 UNPROTECTED = "2a5c088ed987b0fbddaeef54de2c0cca1beb8cbd5922dbe9d5fe5ba07dddd1d9"
@@ -79,7 +85,13 @@ class Console:
     def say(self, text: str) -> None:
         print(text, flush=True)
 
-    def progress(self, done: int, total: int) -> None:
+    def phase(self, text: str) -> None:
+        """A long step begins (its progress follows)."""
+        print(text, flush=True)
+
+    def progress(self, done: int, total: int, unit: str = "MB") -> None:
+        if unit != "MB":   # (the build's steps: each prints its own line)
+            return
         percent = done * 100 // max(total, 1)
         if percent != self.shown and (self.tty or percent % 10 == 0):
             self.shown = percent
@@ -414,6 +426,12 @@ def main() -> int:
     parser.add_argument("--port", type=Path, metavar="EXE", default=PORT,
                         help="the port's program (default: build/bin/ADVcore.exe)")
     parser.add_argument("--force", action="store_true", help="write the files that are already there again")
+    parser.add_argument("--build", action="store_true", help="build the port's program first, with clang (tools/portbuild.py)")
+    parser.add_argument("--accept-ms-license", action="store_true",
+                        help=f"with --build: you accept Microsoft's licence ({portbuild.LICENCE_URL}) for the headers "
+                             "and libraries the build downloads from Microsoft")
+    parser.add_argument("--sdk", type=Path, metavar="DIR",
+                        help="with --build: a folder that has Microsoft's headers and libraries already (xwin's layout)")
     args = parser.parse_args()
     source, dest = args.source.resolve(), args.folder.resolve()
     ui = Console()
@@ -437,6 +455,8 @@ def main() -> int:
         else:
             program = patched(path, program, args.xdelta)
             ui.say(f"Original program: {path} patched with {args.xdelta.name}: the unprotected one")
+        if args.build:
+            args.port = portbuild.build(program, ui, args.accept_ms_license, args.sdk.resolve() if args.sdk else None)
         missing, differ = check_dvd(source) if kind == "dvd" else check_installed(source, ui, deep=False)
         for name in differ[:10]:
             ui.say(f"  differs from the game's own: {name}")
@@ -453,14 +473,14 @@ def main() -> int:
         if finish(dest, program, args.port, ui):
             ui.say(f"Ready: run {dest / 'ADVcore.exe'}" if os.name == "nt" else f"Ready: run {dest / LAUNCHER}")
         else:
-            ui.say(f"The port isn't built yet ({args.port} is missing). Build it:\n"
+            ui.say(f"The port isn't built yet ({args.port} is missing). Run this again with --build, or build it:\n"
                    f"  python tools/configure.py --orig \"{dest / ORIGINAL}\"\n  ninja\n"
                    f"and copy build\\bin\\ADVcore.exe to {dest} (or run this again: the data is left as it is).")
         lacking = [name for name, there, _ in requirements(args.port) if not there]
         if lacking:
             ui.say(("Windows lacks what the port needs: " if os.name == "nt" else "To play, this system still needs: ")
                    + ", ".join(lacking) + " (tools/install_gui.py's Requirements step has links)")
-    except InstallError as e:
+    except (InstallError, portbuild.BuildError) as e:
         sys.exit(f"install.py: {e}")
     except OSError as e:
         sys.exit(f"install.py: {e}")

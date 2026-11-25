@@ -15,6 +15,10 @@ This repository holds no file of SEGA's: not the game's program, data, artwork o
 decompilation's source (C++ written for that project). You need your own copy of the game to build (the icon is
 taken from your `ADVcore.exe`) and to play (its data folders).
 
+The same holds for the [packages](#the-packages) of the installer. The port's `ADVcore.exe` is compiled from the
+game's decompiled code and carries the game's icon, so it is not handed out either: a package brings this
+repository's source and a compiler, and builds the program on your computer from your own `ADVcore.exe`.
+
 ## What the port changes
 
 The game's source in `game/` is the decompilation's, compiled as it is. Everything else is around it:
@@ -95,29 +99,78 @@ way, `tools/layout.py` the result). The definitions, and the addresses in the da
 The result is another program than Visual Studio's build of the same source: see [What isn't
 done](#what-isnt-done) for how far it was tried.
 
+On Windows the same build works with LLVM for Windows and the same folders, with `--toolchain clang` (there the
+default is Visual Studio); the installer's Windows package builds the port that way.
+
 ## Installing
 
 The installer sets a game folder up from your own copy, without the DVD's installer (which wants an old
-Windows) and without the registry. Run `install.ps1` (right-click, Run with PowerShell; or `python tools/install_gui.py`) for the one
-with windows. It goes a step at a time:
+Windows) and without the registry, and builds the port's program if it isn't built.
 
-1. **Checks**: Python, the patch reader, the game's file list, and whether the port is built yet.
+### The packages
+
+The [releases](https://gitlab.com/johnny-d-cat-group/sakura-wars-1-pc-port/-/releases) have the installer as one
+program for Windows (`sw1port-setup-VERSION-windows-x64.exe`) and as an AppImage for Linux
+(`sw1port-setup-VERSION-x86_64.AppImage`: make it executable and run it), each about 60 MB. Neither needs Python, Visual Studio or
+anything else installed, and neither holds a file of the game's, the port's program included: the installer
+builds that on your computer, from the source it brings and your own `ADVcore.exe`. What that takes:
+
+- **A compiler**, which the package brings: LLVM 21.1.8's clang-cl, lld-link and llvm-rc, ninja, and
+  [xwin](https://github.com/Jake-Shadle/xwin).
+- **Microsoft's headers and libraries** (Visual C++'s runtime and the Windows SDK, for x86), which are Microsoft's
+  and which no package brings. The installer's Build step names Microsoft's licence for them, with its link, and
+  downloads them from Microsoft's servers (with xwin: about 350 MB, 800 MB on the disk) only after you have
+  ticked that you accept it; nothing accepts it for you. If you have them already (a folder laid out as xwin
+  lays it out), name the folder instead: then nothing is downloaded and the installer needs no network.
+- **A few minutes, and about 1 GB** in a work folder: `%LOCALAPPDATA%\SW1Port` on Windows, `~/.cache/sw1port` on
+  Linux (the variable `SW1PORT_WORK` names another place: its `sw1port` folder). What is downloaded and built is kept there, so installing
+  again is quick and needs no download; a download that was interrupted goes on from where it stopped the next
+  time; `build.log` there has all of the build. The last page offers to delete the folder: it isn't needed to
+  play.
+
+The program built is the clang build of [What isn't done](#what-isnt-done): the game's files unoptimised.
+On Linux it is the same Windows program, played with Wine (see [Linux](#linux)). The AppImage wants a Linux with
+glibc 2.34 and GCC 12's libstdc++ or newer (Ubuntu 22.04, Debian 12: what the compiler in it needs) and
+FUSE to start; without FUSE,
+`./sw1port-setup-*.AppImage --appimage-extract-and-run`. The Windows program is not signed, so Windows may ask
+before it runs it. Both take `tools/install.py`'s command line as well
+(`sw1port-setup-... SOURCE FOLDER --build --accept-ms-license`).
+
+### From a checkout
+
+Run `install.ps1` (right-click, Run with PowerShell; or `python tools/install_gui.py`; on Linux `./install.sh`)
+for the installer with windows. With a port built in `build/bin` it installs that one. Without, it builds the
+port itself as a package does if clang-cl, lld-link, llvm-rc and ninja are installed (and xwin, to download
+Microsoft's files), and otherwise sets the game's files up and leaves the building to you.
+
+### The steps
+
+1. **Checks**: Python, the patch reader, the game's file list, and how the port's program is come by.
 2. **Source**: the game's DVD, or a folder the game is installed in.
 3. **Files**: where the source is and where the game goes (an installed game can get the port in place, or be
    copied), then every one of the game's 7,083 files is confirmed against `config/files.txt` (an installation's by
    their contents; the DVD's as they are read out).
 4. **Program**: if the `ADVcore.exe` found is the copy-protected one, it asks for the xdelta3 patch, naming the one
    it is known to work with (`sak.xdelta`, its size, MD5 and SHA-256), and checks what the patch makes.
-5. **Requirements**: whether Windows lacks anything the port loads, with links if so (normally nothing: the port
+5. **Build**: says that the port's program is built here and with what; shows Microsoft's licence for the headers
+   and libraries the build downloads, and goes on only once you tick that you accept it (or name a folder that
+   has them; or they are there from an earlier run).
+6. **Requirements**: whether Windows lacks anything the port loads, with links if so (normally nothing: the port
    has its runtime built in).
-6. **Install**.
+7. **Install**: downloads Microsoft's files if needed, builds the port's program (with the build's output in the
+   window), then writes the game's folder.
 
 `tools/install.py` does the same from the command line:
 
 ```
 python tools/install.py D:\ C:\Games\Sakura1 --xdelta PATH\TO\patch.xdelta
 python tools/install.py "C:\Program Files (x86)\SEGA\Sakura" C:\Games\Sakura1
+python tools/install.py D:\ C:\Games\Sakura1 --xdelta PATH\TO\patch.xdelta --build --accept-ms-license
 ```
+
+`--build` builds the port first, as the windows do (`tools/portbuild.py`). `--accept-ms-license` says that you
+accept [Microsoft's licence](https://go.microsoft.com/fwlink/?LinkId=2086102) for the headers and libraries it
+then downloads; without it, and without `--sdk DIR` (a folder that has them), it stops before downloading.
 
 The source is the DVD (its drive, or a copy of its files) or a folder the game is already installed in; the script
 tells which. From the DVD it reads the data out of the InstallShield cabinets (`tools/iscab.py`; every file's
@@ -251,10 +304,12 @@ case-sensitive disk. Sound decodes without error but was not listened to there.
   `port.log` (`-log`) names the font taken.
   On Debian and Ubuntu: `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine
   wine32:i386 fonts-ipafont-gothic`. For the installer's windows also `python3-tk`.
-- Install as on Windows: `./install.sh` (the windows) or `python3 tools/install.py SOURCE FOLDER`. The
-  Requirements step checks for Wine and the font. Besides the programs it writes `sakura1.sh` into the game's
-  folder: `./sakura1.sh [options]` starts the game (`wine ADVcore.exe`, from that folder).
-- The port's program itself is built on Windows, or on Linux with clang (see [Building](#building)).
+- Install as on Windows: the AppImage (see [The packages](#the-packages)), or from a checkout `./install.sh` (the
+  windows) or `python3 tools/install.py SOURCE FOLDER`. The Requirements step checks for Wine and the font.
+  Besides the programs it writes `sakura1.sh` into the game's folder: `./sakura1.sh [options]` starts the game
+  (`wine ADVcore.exe`, from that folder).
+- The port's program itself is built on Windows, or on Linux with clang (see [Building](#building)); the
+  installer does that by itself where it has a compiler (the AppImage brings one).
 - `tools/portsend.cpp` is a small Windows program that sends a running port the test input `gamerun.py` sends
   (keys, pad buttons, clicks, a picture of the screen), for tests under Wine, where `gamerun.py` (a Windows
   debugger) doesn't run.
@@ -280,6 +335,47 @@ makes from variables the story sets before it) and the game puts up its own miss
 By default it runs the game in `build/run`: make that a folder with the game's data in it (links to your game's
 `SAKURA1`, `SAKURA2`, `SAKURA3`, `MACRO` and `MOVIE` folders, and a `SAVE` folder of its own, so tests don't touch
 your saves).
+
+## Packaging
+
+`packaging/` makes the installer's two packages. Each is one command in a git checkout, and needs Python 3.10 or
+newer, git and the network, nothing else:
+
+```
+python packaging/build_windows.py       on Windows: build/package/out/sw1port-setup-VERSION-windows-x64.exe
+python3 packaging/build_appimage.py     on Linux:   build/package/out/sw1port-setup-VERSION-x86_64.AppImage
+```
+
+VERSION is the tag being built, or what `git describe` says. They download what a package is made of from the
+projects' release pages, each checked against a SHA-256 written in the scripts, into `build/package/dl` (kept, so
+a second run downloads nothing):
+
+| | Windows | Linux | Licence |
+|---|---|---|---|
+| clang-cl, lld-link, llvm-rc and clang's headers | LLVM 21.1.8's release (a 0.9 GB archive, of which these are taken) | [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20251216's build of LLVM 21.1.8 (LLVM's own Linux programs want a `libxml2.so.2`, which current distributions lack) | Apache 2.0 with LLVM exceptions |
+| ninja 1.13.2 | its release | its release | Apache 2.0 |
+| xwin 0.10.0 | its release | its release | MIT or Apache 2.0 |
+| Python and tkinter | the Python the script runs with, packed by PyInstaller 6.22.3 (installed into `build/package/venv-windows`) | [python-appimage](https://github.com/niess/python-appimage)'s Python 3.12 (manylinux2014) | PSF; PyInstaller's bootloader GPL with an exception for what it packs |
+| the frame | PyInstaller's one-file program | [appimagetool](https://github.com/AppImage/appimagetool) 1.9.1 and the AppImage runtime of 20251108 | MIT |
+
+Their licences go into the package (`toolchain/licenses`). Of this repository a package takes the files git has
+under `game`, `port`, `compat`, `config`, `tools` and `third_party`, with `LICENSE` and this file, and
+`packaging/common.py` stops the build unless they are all source and text: no program, no picture, no icon,
+nothing with the size or the hash of the game's `ADVcore.exe`, nothing named as one of the game's files. Nothing
+of Microsoft's headers and libraries is fetched or packed: xwin downloads those on the player's computer, after
+the player has accepted Microsoft's licence (see [The packages](#the-packages)).
+
+In the package, `tools/package_main.py` is what starts: the installer's windows, `tools/install.py`'s command
+line when there are arguments, and, in the Windows package, also the Python the build's steps run with (the
+package's one program, called as `PROGRAM SCRIPT.py ...`). `tools/portbuild.py` unpacks the compiler into the
+work folder, has xwin fetch Microsoft's files, copies
+the source there and runs `tools/configure.py --toolchain clang` and ninja.
+
+`.gitlab-ci.yml` runs both scripts and, for a tag, uploads the two packages to the project's package registry
+and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
+artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag). **The pipeline
+has not been run yet**: the two scripts were run by hand, on Windows 11 and on Ubuntu 26.04, and the file's
+syntax checked.
 
 ## How it links
 
@@ -356,11 +452,16 @@ objects before the link:
 - `config/symbols.json`: the decompilation's name for each address.
 - `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
   `gamerun.py`), the build with clang (`clangcc.py`, `rcutf8.py`), `sync_decomp.py`, and the installer (`install.py` and `install_gui.py`, with `iscab.py` and `vcdiff.py`; `config/files.txt` is
-  the list of the game's files they check against).
+  the list of the game's files they check against; `portbuild.py` builds the port for it, `package_main.py` is
+  what a package starts).
+- `packaging/`: makes the installer's packages (`build_windows.py`, `build_appimage.py`, with `fetch_tools.py`
+  and `common.py`); `.gitlab-ci.yml` runs them.
 - `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
 
 ## License
 
 The port's own work is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`LICENSE`). `game/` is
 the decompilation's, MIT (`game/LICENSE`). pl_mpeg is MIT. The game itself is SEGA's and is not part of this
-repository.
+repository, nor of the installer's packages; what those bring of others' is listed under
+[Packaging](#packaging), and Microsoft's headers and libraries, which a build on your computer downloads, stay
+Microsoft's, under the licence you accept for them.
