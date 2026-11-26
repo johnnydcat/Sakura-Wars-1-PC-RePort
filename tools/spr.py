@@ -12,7 +12,11 @@ file with several gives them side by side on one sheet (the sidecar says where e
 their frames and numbers, and is not read back). encode makes a .SPR again from the sidecar and the PNG beside it;
 build does it for every sidecar under WORK_FOLDER whose PNG no longer matches the original, writing each to the
 file's own path under OUT_FOLDER (the game folder's ENGLISH folder: the port reads a file from there in preference
-to the game's own when it is started with -english). Never point OUT_FOLDER at the game's own data.
+to the game's own when it is started with -english). Never point OUT_FOLDER at the game's own data. A picture
+build can't use (a PNG of another size or kind, one that can't be read, one without its sidecar, a damaged
+sidecar) is named with what is wrong and what was expected, and its .SPR is not written (one written by an
+earlier build stays as it is); the others are built, and build ends with the count of those left out and an exit
+code of 1.
 
 The format, as the game reads it (game/src/text_0041B880.cpp, text_0043BA10.cpp; everything big-endian):
 
@@ -51,6 +55,12 @@ import zlib
 from pathlib import Path
 
 MAGIC = b"SEGA SPRED"
+
+
+class InputError(ValueError):
+    """A file given is not what this can read (not a .SPR, a PNG of the wrong kind, a damaged sidecar): the
+    message names the file and says what was expected. The commands end with it on one line."""
+
 SHEET_WIDTH = 1024      # a sheet's pictures are put in rows no wider than this (or than the widest picture)
 SHEET_GAP = 4
 
@@ -252,17 +262,17 @@ def png_read(source) -> tuple[int, int, bytes]:
     """(width, height, RGBA bytes). 8 bits a channel; grey, RGB, palette, with or without alpha; not interlaced."""
     data = source if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("not a PNG file")
+        raise InputError("not a PNG file")
     at = 8
     idat = []
     palette = b""
     trns = None
     header = None
-    while at < len(data):
+    while at + 8 <= len(data):
         size, kind = struct.unpack(">I4s", data[at:at + 8])
         body = data[at + 8:at + 8 + size]
         at += 12 + size
-        if kind == b"IHDR":
+        if kind == b"IHDR" and len(body) == 13:
             header = struct.unpack(">IIBBBBB", body)
         elif kind == b"PLTE":
             palette = body
@@ -272,13 +282,20 @@ def png_read(source) -> tuple[int, int, bytes]:
             idat.append(body)
         elif kind == b"IEND":
             break
+    if header is None:
+        raise InputError("a damaged PNG file (no header)")
     width, height, depth, colour, _, _, interlace = header
     if depth != 8 or interlace or colour not in (0, 2, 3, 4, 6):
-        raise ValueError(f"PNG of {depth} bits, colour type {colour}{', interlaced' if interlace else ''}: save it "
+        raise InputError(f"PNG of {depth} bits, colour type {colour}{', interlaced' if interlace else ''}: save it "
                          "with 8 bits a channel (RGB, RGBA, grey or palette), not interlaced")
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour]
     stride = width * channels
-    raw = zlib.decompress(b"".join(idat))
+    try:
+        raw = zlib.decompress(b"".join(idat))
+    except zlib.error:
+        raw = b""
+    if len(raw) < (stride + 1) * height:
+        raise InputError("a damaged PNG file (cut short, or its pixels can't be unpacked): save it again")
     pixels = bytearray(stride * height)
     previous = bytes(stride)
     at = 0
@@ -308,7 +325,7 @@ def png_read(source) -> tuple[int, int, bytes]:
                 pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
                 row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
         elif kind != 0:
-            raise ValueError("PNG: unknown filter")
+            raise InputError("a damaged PNG file (unknown filter): save it again")
         pixels[y * stride:(y + 1) * stride] = row
         previous = row
     count = width * height
@@ -437,10 +454,17 @@ class Picture:
 class Spr:
     def __init__(self, data: bytes):
         if data[:len(MAGIC)] != MAGIC:
-            raise ValueError("not a .SPR file")
+            raise InputError("not a .SPR file (it does not start with \"SEGA SPRED\")")
+        if len(data) < 0x100:
+            raise InputError(f"not a whole .SPR file (only {len(data)} bytes)")
         self.data = data
         self.chunks = [list(struct.unpack(">4i", data[16 + i * 16:32 + i * 16])) for i in range(15)]
         self.by_id = {c[2]: c for c in self.chunks if c[2]}
+        for offset, size, cid, _ in self.chunks:    # (every file of the game has its chunks whole)
+            if cid and (offset < 0 or size < 0 or offset + size > len(data)
+                        or (cid == 2 and (size < 16 or (struct.unpack(">H", data[offset:offset + 2])[0] + 1) * 16 > size))):
+                raise InputError(f"not a whole .SPR file (cut short or damaged: chunk {cid} is said to end at "
+                                 f"{offset + size}, the file has {len(data)} bytes)")
         self.pictures: list[Picture] = []
         self.count = self.size_mode = self.kind = 0
         self.sound = True       # the picture table makes sense
@@ -601,8 +625,7 @@ def guide(width: int, height: int, sheet: bytes, spr: Spr, places: dict[int, tup
 
 
 def decode(source: Path, out: Path, game: Path | None = None, level: int = 6) -> dict | None:
-    data = source.read_bytes()
-    spr = Spr(data)
+    data, spr = read_spr(source)
     shown = [p for p in spr.pictures if p.state == "ok"]
     if not shown:
         return None
@@ -645,16 +668,74 @@ def decode(source: Path, out: Path, game: Path | None = None, level: int = 6) ->
     return sidecar
 
 
+def read_spr(path: Path) -> tuple[bytes, Spr]:
+    """A .SPR file: (its bytes, what is in it). An InputError names the file."""
+    if not path.is_file():
+        raise InputError(f"{path}: not a file: give one of the game's .SPR files")
+    data = path.read_bytes()
+    try:
+        return data, Spr(data)
+    except InputError as error:
+        raise InputError(f"{path}: {error}") from None
+
+
+def read_sidecar(path: Path) -> tuple[dict, Spr]:
+    """A sidecar that decode wrote, and the original file kept in it. An InputError says what is wrong with it."""
+    again = "decode the .SPR again and put your PNG beside the new sidecar"
+    if not path.is_file():
+        raise InputError(f"{path}: not a file: give a sidecar (the NAME.json that decode wrote beside NAME.png)")
+    try:
+        sidecar = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:      # (not UTF-8, or not JSON)
+        raise InputError(f"{path}: not a sidecar (it can't be read as JSON): {again}") from None
+    if not isinstance(sidecar, dict) or sidecar.get("format") != "sw1-spr-1":
+        raise InputError(f"{path}: not a sidecar that decode wrote (no \"format\": \"sw1-spr-1\" in it)")
+    try:
+        original = zlib.decompress(base64.b64decode(sidecar["original"]))
+        whole = hashlib.sha1(original).hexdigest() == sidecar["sha1"]
+    except (KeyError, TypeError, ValueError, zlib.error):   # no such entry, not text, not base64, not packed data
+        whole = False
+    if not whole:
+        raise InputError(f"{path}: the original file kept in the sidecar is damaged: {again}")
+    try:
+        spr = Spr(original)
+    except InputError as error:
+        raise InputError(f"{path}: the original file kept in the sidecar is {error}: {again}") from None
+
+    def number(value) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    size, pictures, name, file = (sidecar.get(key) for key in ("png_size", "pictures", "png", "file"))
+    sound = bool(isinstance(name, str) and name and Path(name).name == name and isinstance(file, str) and file
+                 and isinstance(size, list) and len(size) == 2 and all(number(v) for v in size)
+                 and isinstance(pictures, list))
+    if sound:   # the file's path in the game: build writes it under its OUT folder, nowhere else
+        sound = ":" not in file and all(part not in ("", ".", "..") for part in file.replace("\\", "/").split("/"))
+    for entry in pictures if sound else []:
+        sound = bool(isinstance(entry, dict) and all(number(entry.get(key)) for key in ("index", "x", "y"))
+                     and entry["index"] < len(spr.pictures) and spr.pictures[entry["index"]].state == "ok"
+                     and entry["x"] + spr.pictures[entry["index"]].width <= size[0]
+                     and entry["y"] + spr.pictures[entry["index"]].height <= size[1])
+        if not sound:
+            break
+    if not sound:
+        raise InputError(f"{path}: the sidecar's entries are damaged (the PNG's name and size, the file's path, "
+                         f"the pictures' places): {again}")
+    return sidecar, spr
+
+
 def encode(sidecar_path: Path, force: bool = False) -> tuple[bytes, list[int], Spr]:
-    """The .SPR made from a sidecar and its PNG: (the file, the pictures that were packed again, the original)."""
-    sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
-    original = zlib.decompress(base64.b64decode(sidecar["original"]))
-    if hashlib.sha1(original).hexdigest() != sidecar["sha1"]:
-        raise ValueError(f"{sidecar_path}: the original file in the sidecar is damaged")
-    spr = Spr(original)
-    width, height, rgba = png_read(sidecar_path.parent / sidecar["png"])
+    """The .SPR made from a sidecar and its PNG: (the file, the pictures that were packed again, the original).
+    An InputError names the PNG or the sidecar that can't be used, and nothing is made."""
+    sidecar, spr = read_sidecar(sidecar_path)
+    png = sidecar_path.parent / sidecar["png"]
+    if not png.is_file():
+        raise InputError(f"{png}: not there: the sidecar {sidecar_path.name} goes with a PNG of that name beside it")
+    try:
+        width, height, rgba = png_read(png)
+    except InputError as error:
+        raise InputError(f"{png}: {error}") from None
     if [width, height] != sidecar["png_size"]:
-        raise ValueError(f"{sidecar['png']}: is {width}x{height}, must stay {sidecar['png_size'][0]}x"
+        raise InputError(f"{png}: is {width}x{height}, must stay {sidecar['png_size'][0]}x"
                          f"{sidecar['png_size'][1]} (each picture keeps its place and size)")
     changed = {}
     for entry in sidecar["pictures"]:
@@ -662,8 +743,8 @@ def encode(sidecar_path: Path, force: bool = False) -> tuple[bytes, list[int], S
         piece = crop(rgba, width, entry["x"], entry["y"], p.width, p.height)
         if spr.kind != 1:
             if piece != spr.rgba(p):
-                raise ValueError(f"{sidecar['png']}: picture {p.index} changed, and this file's pictures go "
-                                 "through a palette: not supported")
+                raise InputError(f"{png}: picture {p.index} changed, and this file's pictures go "
+                                 "through a palette: not supported (put the picture back as it was)")
             continue
         pixels = rgba_to_pixels(piece)
         raw = spr.raw(p)
@@ -682,8 +763,7 @@ def encode(sidecar_path: Path, force: bool = False) -> tuple[bytes, list[int], S
 
 def command_info(args) -> int:
     for name in args.files:
-        data = Path(name).read_bytes()
-        spr = Spr(data)
+        data, spr = read_spr(Path(name))
         print(f"{name}: {len(data)} bytes, {data[:16]!r}")
         for o, s, cid, pad in spr.chunks:
             if cid:
@@ -708,29 +788,56 @@ def command_encode(args) -> int:
     data, changed, _ = encode(Path(args.sidecar), args.force)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(data)
+    write_whole(out, data)
     print(f"{out}: {len(data)} bytes, {len(changed)} pictures packed again")
     return 0
 
 
+def write_whole(path: Path, data: bytes) -> None:
+    """Write a file so that it is never there half-written: beside it first, then in its place."""
+    beside = path.with_name(path.name + ".part")
+    beside.write_bytes(data)
+    os.replace(beside, path)
+
+
+def said(error: Exception) -> str:
+    """One line for an input that is not what was expected: an InputError says it itself; an OSError is a file that
+    can't be read or written."""
+    if isinstance(error, OSError):
+        return f"ERROR {error.filename or ''}: {error.strerror or error}"
+    return f"ERROR {error}"
+
+
 def command_build(args) -> int:
     work, out = Path(args.work), Path(args.out)
+    if not work.is_dir():
+        print(f"ERROR {work}: not a folder: give the folder with the PNGs and their sidecars (.json) that decode wrote")
+        return 1
+    if out.exists() and not out.is_dir():
+        print(f"ERROR {out}: not a folder: give the folder the .SPR files are written to (the game's ENGLISH folder)")
+        return 1
     # OUT is the folder of replacements (GAME\ENGLISH), never the game's own: files are written and removed there
     if any((out / name).exists() for name in ("SAKURA1", "SAKURA2", "SAKURA3", "ADVcore.exe")) and out.name.upper() != "ENGLISH":
         print(f"ERROR {out} looks like the game's own folder: give its ENGLISH folder ({out / 'ENGLISH'})")
         return 1
-    built = same = 0
+    built = same = failed = 0
+    with_sidecar = set()    # the PNGs a sidecar goes with
     for path in sorted(work.rglob("*.json")):
         try:
             sidecar = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
-            continue
-        if not isinstance(sidecar, dict) or sidecar.get("format") != "sw1-spr-1":
-            continue
+            sidecar = None      # (encode says what is wrong with it)
+        if sidecar is not None and (not isinstance(sidecar, dict) or sidecar.get("format") != "sw1-spr-1"):
+            continue            # another program's .json
+        if sidecar and isinstance(sidecar.get("png"), str):
+            with_sidecar.add((path.parent / sidecar["png"]).resolve())
+        with_sidecar.add(path.with_suffix(".png").resolve())
         try:
             data, changed, _ = encode(path)
-        except ValueError as error:
-            print(f"ERROR {error}")
+        except (InputError, OSError) as error:
+            # nothing of this file is written: one made by an earlier build stays as it is
+            print(said(error))
+            failed += 1
             continue
         target = out / sidecar["file"].replace("\\", "/")
         if not changed and not args.all:
@@ -740,11 +847,16 @@ def command_build(args) -> int:
                 print(f"{sidecar['file']}: as the original again, removed from {out}")
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        write_whole(target, data)
         built += 1
         print(f"{sidecar['file']}: {len(changed)} pictures changed -> {target}")
-    print(f"{built} files written to {out}, {same} unchanged")
-    return 0
+    for path in sorted(work.rglob("*.png")):   # a picture whose sidecar is gone can't be built: say so
+        if not path.name.endswith(".guide.png") and path.resolve() not in with_sidecar:
+            print(f"ERROR {path}: no sidecar ({path.stem}.json, written by decode) beside it: decode the .SPR again "
+                  "and put this PNG beside the new sidecar, or move the PNG out of the folder")
+            failed += 1
+    print(f"{built} files written to {out}, {same} unchanged" + (f", {failed} NOT built (see each ERROR above)" if failed else ""))
+    return 1 if failed else 0
 
 
 def roundtrip_one(name: str, pixels_only: bool = False) -> tuple[str, str, int, int]:
@@ -843,7 +955,11 @@ def main() -> int:
     c.add_argument("--pixels", action="store_true", help="don't pack again: only decode, PNG, and compare")
     c.set_defaults(run=command_roundtrip)
     args = parser.parse_args()
-    return args.run(args)
+    try:
+        return args.run(args)
+    except (InputError, OSError) as error:      # an input that is not what was expected: one line, not a traceback
+        print(said(error))
+        return 1
 
 
 if __name__ == "__main__":

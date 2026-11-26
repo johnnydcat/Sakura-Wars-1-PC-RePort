@@ -26,12 +26,12 @@ Standard library only.
 import argparse
 import csv
 import html
-import json
 import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import saturn_iso               # noqa: E402
 import spr                      # noqa: E402
 
 # (folder, names, what it is, the Saturn disc's file that holds its counterpart, sure/look)
@@ -141,11 +141,28 @@ def main() -> int:
     parser.add_argument("--saturn-jp"); parser.add_argument("--saturn-en")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
+    try:
+        return run(args)
+    except (spr.InputError, saturn_iso.InputError, OSError) as error:   # an input that is not what was expected
+        print(spr.said(error))
+        return 1
+
+
+def run(args) -> int:
     game, out = Path(args.game), Path(args.out)
+    folders = sorted({folder.split("/")[0] for folder, *_ in ASSETS})
+    if not game.is_dir() or not all((game / name).is_dir() for name in folders):
+        print(f"ERROR {game}: not the game's folder: give the folder that has {', '.join(folders)} in it")
+        return 1
+    if out.exists() and not out.is_dir():
+        print(f"ERROR {out}: not a folder: give the folder the set is written to")
+        return 1
     discs = {}
     if args.saturn_jp and args.saturn_en:
-        from saturn_iso import Iso
-        discs = {"saturn_jp": Iso(args.saturn_jp), "saturn_en": Iso(args.saturn_en)}
+        discs = {"saturn_jp": saturn_iso.Iso(args.saturn_jp), "saturn_en": saturn_iso.Iso(args.saturn_en)}
+    elif args.saturn_jp or args.saturn_en:
+        print("ERROR give both --saturn-jp and --saturn-en (the same disc of the original and of the translation), or neither")
+        return 1
     rows = []
     for folder, names, what, saturn, sure in ASSETS:
         for name in names:
@@ -166,12 +183,19 @@ def main() -> int:
                 try:
                     _, changed, _ = spr.encode(sidecar_path)
                     edited = bool(changed)
-                except ValueError:
+                except spr.InputError:      # (a PNG build can't use: it is the user's work all the same)
                     edited = True
             if edited or (args.keep and png.exists()):
-                sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+                try:
+                    sidecar, _ = spr.read_sidecar(sidecar_path)
+                except spr.InputError as error:
+                    print(f"left alone: {png} ({error})")
+                    continue
             else:
                 sidecar = spr.decode(source, target, game)
+            if not sidecar:
+                print(f"no picture that can be read: {source}")
+                continue
             n = "".join(c for c in source.stem if c.isdigit())
             saturn_file = saturn.replace("{n}", n[-1:] if "BG121" in saturn else n)
             refs = {}
@@ -197,6 +221,9 @@ def main() -> int:
                 "rules": RULES,
                 "saturn note": SATURN_NOTE if saturn_file else "",
             })
+    if not rows:
+        print(f"ERROR {game}: none of the game's pictures with text is in it: give the game's folder")
+        return 1
     with open(out / "index.csv", "w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]))
         writer.writeheader()

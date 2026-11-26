@@ -8,7 +8,7 @@ the English translation drew into them.
     python tools/saturn_film.py srt TIMINGS.csv TEXT.txt OUT.srt [--offset SECONDS] [--scale FACTOR]
 
 The translation has no subtitle text: its movies are the original's encoded again with the words drawn in the
-picture (SAKURA4 keeps its size and every movie its place; 26 of disc 1's 31 movies and most of disc 2's differ).
+picture (SAKURA4 keeps its size and every movie its place; 19 of disc 1's 31 movies and 13 of disc 2's 19 differ).
 `subtitles` decodes each changed movie from both discs, finds where the translated one has text the original
 hasn't (dark letters edged in white, low in the picture, standing still), and writes for each movie a timing
 table (MOVIEnnn.csv: cue, start and end in seconds), a picture of every cue's text (MOVIEnnn_NN.png, sheets of
@@ -18,7 +18,9 @@ lengths (within a few tenths of a second). `srt` joins a timing table with the t
 its number alone on a line, then its lines; a cue left empty is left out, which is how a false cue is dropped;
 "N-M" as the number line makes one subtitle of cues N to M, for a text that a change of scene cut in two) into
 a SubRip file for the port (ENGLISH\\MOVIE\\MOVIEnnn.srt); --offset and --scale move the times if the PC's movie
-doesn't start or run as the Saturn's.
+doesn't start or run as the Saturn's. As in SubRip, a number is a cue's only at the start of the file or after
+an empty line: type the text on the lines right under the number, and a line of the text that is only a number
+("1920") stays text.
 
 The FILM file: "FILM", the header's length, "1.08"; "FDSC": the codec ("cvid"), height, width, sound; "STAB": the
 ticks a second, the count of chunks, then 16 bytes a chunk: its offset after the header, its length, its time in
@@ -33,7 +35,7 @@ import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from saturn_iso import Iso      # noqa: E402
+from saturn_iso import InputError, Iso, failure     # noqa: E402
 
 MOVIES = "SAKURA4"
 
@@ -74,7 +76,7 @@ class Film:
 def films(iso: Iso) -> list[Film]:
     """The movies of a disc, in the order they are in the file."""
     out = []
-    size = iso.files[MOVIES][1]
+    size = iso.entry(MOVIES)[1]
     at = 0
     while at < size:
         if iso.read(MOVIES, at, 4) == b"FILM":
@@ -83,7 +85,17 @@ def films(iso: Iso) -> list[Film]:
             at += (film.size + 2047) // 2048 * 2048
         else:
             at += 2048
+    if not out:
+        raise InputError(f"{iso.path}: no movie in its {MOVIES}: give a Sakura Wars disc's data track")
     return out
+
+
+def film_at(iso: Iso, index: int) -> Film:
+    """The disc's movie of that number (as `list` numbers them)."""
+    all_films = films(iso)
+    if not 0 <= index < len(all_films):
+        raise InputError(f"{iso.path}: no movie {index}: it has movies 0 to {len(all_films) - 1}")
+    return all_films[index]
 
 
 class Cinepak:
@@ -331,7 +343,7 @@ def write_cues(folder: Path, name: str, film: Film, cues, top: int, per_sheet: i
 
 def subtitles_job(job):
     original, translated, index, out, first = job
-    jp, en = films(Iso(original))[index], films(Iso(translated))[index]
+    jp, en = film_at(Iso(original), index), film_at(Iso(translated), index)
     cues, top = find_cues(en, jp)
     name = f"MOVIE{first + index:03}"       # the PC game's name for it
     write_cues(Path(out), name, en, cues, top)
@@ -353,18 +365,40 @@ def differs(a: Film, b: Film) -> bool:
 
 
 def read_text(path: Path) -> dict:
-    """The typed text: a cue's number (or N-M) alone on a line, then its lines: (first, last) -> text."""
+    """The typed text: a cue's number (or N-M) alone on a line, then its lines: (first, last) -> text. As SubRip
+    has it, a line of digits is a cue's number only at the start or after an empty line (the typed text has no
+    line of times after it to tell by); anywhere else it is a line of the cue's text."""
+    if not path.is_file():
+        raise InputError(f"{path}: not a file: give the typed text (MOVIEnnn.txt, as `subtitles` writes it)")
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise InputError(f"{path}: not UTF-8 text: save the typed text as UTF-8") from None
     cues = {}
     number = None
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
+    fresh = True        # at the start, or after an empty line: where a cue's number can be
+    for line in text.splitlines():
         line = line.rstrip()
         first, _, last = line.strip().partition("-")
-        if first.isdigit() and (not last or last.isdigit()):
+        if fresh and first.isascii() and first.isdigit() and (not last or last.isascii() and last.isdigit()):
             number = (int(first), int(last or first))
-            cues[number] = []
+            cues.setdefault(number, [])
         elif line and number is not None:
             cues[number].append(line)
+        fresh = not line
     return {n: "\n".join(lines) for n, lines in cues.items() if lines}
+
+
+def read_timings(path: Path) -> dict:
+    """The timing table `subtitles` wrote: cue -> (start, end) in seconds."""
+    if not path.is_file():
+        raise InputError(f"{path}: not a file: give the timing table (MOVIEnnn.csv, as `subtitles` writes it)")
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as source:
+            return {int(r["cue"]): (float(r["start"]), float(r["end"])) for r in csv.DictReader(source)}
+    except (KeyError, TypeError, ValueError):   # a column is not there, a row is short, a value is not a number
+        raise InputError(f"{path}: not a timing table: its first line must be cue,start,end and each line after "
+                         "a cue's number and its two times in seconds (MOVIEnnn.csv, as `subtitles` writes it)") from None
 
 
 def stamp(seconds: float) -> str:
@@ -386,13 +420,21 @@ def main() -> int:
     c = commands.add_parser("srt"); c.add_argument("timings"); c.add_argument("text"); c.add_argument("out")
     c.add_argument("--offset", type=float, default=0.0); c.add_argument("--scale", type=float, default=1.0)
     args = parser.parse_args()
+    try:
+        return run(args)
+    except (InputError, OSError) as error:
+        print(failure(error))
+        return 1
+
+
+def run(args) -> int:
     if args.command == "list":
         for i, film in enumerate(films(Iso(args.iso))):
             print(f"{i:2}  at {film.offset:#010x}  {film.size:9} bytes  {film.width}x{film.height}  "
                   f"{len(film.video):5} frames  {film.duration:7.2f} s  {film.codec.decode()}  "
                   f"sound {film.rate} Hz x{film.channels} {film.bits} bits")
     elif args.command == "frames":
-        film = films(Iso(args.iso))[args.movie]
+        film = film_at(Iso(args.iso), args.movie)
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
         for n, (seconds, rows) in enumerate(film.frames()):
@@ -402,6 +444,12 @@ def main() -> int:
                 png_grey(out / f"movie{args.movie:02}_{seconds:07.2f}.png", film.width, film.height, rows)
     elif args.command == "subtitles":
         a, b = films(Iso(args.original)), films(Iso(args.translated))
+        if len(a) != len(b):
+            raise InputError(f"{args.original} has {len(a)} movies and {args.translated} {len(b)}: give the same "
+                             "disc (1 or 2) of the original and of the translation")
+        for i in args.movie or []:
+            if not 0 <= i < len(a):
+                raise InputError(f"{args.original}: no movie {i}: it has movies 0 to {len(a) - 1}")
         which = args.movie if args.movie else [i for i in range(len(a)) if differs(a[i], b[i])]
         jobs = [(args.original, args.translated, i, args.out, args.first) for i in which]
         if args.jobs > 1:
@@ -414,9 +462,7 @@ def main() -> int:
             print(f"movie {index:2}: {duration:7.2f} s, {count} cues")
     else:
         text = read_text(Path(args.text))
-        with open(args.timings, newline="", encoding="utf-8") as source:
-            rows = [(int(r["cue"]), float(r["start"]), float(r["end"])) for r in csv.DictReader(source)]
-        times = {cue: (start, end) for cue, start, end in rows}
+        times = read_timings(Path(args.timings))
         lines = []
         n = 0
         for (first, last), words in sorted(text.items()):
