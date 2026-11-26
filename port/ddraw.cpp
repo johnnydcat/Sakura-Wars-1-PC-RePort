@@ -535,6 +535,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         break;
     case WM_ACTIVATEAPP:
         /* (the game stops while it isn't the active program, unless the setting or a test says to go on) */
+        PortSoundFocus(wparam != 0);
         if (!wparam && (g_port.background || g_port.keepRunning)) return 0;
         break;
     case WM_EXITSIZEMOVE:   /* moved or sized by hand */

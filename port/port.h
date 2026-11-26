@@ -59,6 +59,7 @@ void PortSetScale(int scale);                   /* the window becomes that many 
 int PortMaxScale();                             /* the largest that fits the window's monitor */
 void PortDisplayChanged();                      /* how the picture is put in the window has changed: draw it again */
 void PortVolumeChanged();                       /* (port/dsound.cpp) g_port.volume or mute has changed */
+void PortSoundFocus(bool active);               /* (port/dsound.cpp) the game's window is the active one or not */
 int PortVolume();                               /* 0..100, 0 when muted */
 HWND PortWindow();
 void PortScreenToGame(POINT* point);      /* a point of the desktop -> the game's 640x480 screen (clamped) */
