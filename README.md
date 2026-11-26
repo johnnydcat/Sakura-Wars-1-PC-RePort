@@ -260,7 +260,6 @@ value, OK changes it to the next; the last row, or cancel, goes back. A change s
 | 画面モード / Display | `fullscreen = 0` | a window, or the borderless full screen (Alt+Enter does the same, and is remembered too) |
 | ウィンドウサイズ / Window size | `scale = auto` | `auto` (the largest whole number of times 640x480 that fits the desktop), or 1 to 8; the page offers what fits |
 | スムージング / Smooth scaling | `smooth = 0` | smooth scaling rather than sharp pixels (a size that isn't a whole multiple is always smoothed) |
-| 画面比率 / Aspect ratio | `stretch = 0` | 4:3 with black bars, or stretched over the whole window or screen |
 | 整数倍表示 / Integer scaling | `integer = 0` | the picture only a whole number of times 640x480 (1920x1080: 1280x960 in the middle) |
 | ウィンドウ位置記憶 / Remember window | `remember_window = 1` | the window comes back where, and as large as, it was left (`window = LEFT TOP WIDTH HEIGHT`, written by the port) |
 | 非アクティブ時 / In background | `run_in_background = 0` | whether the game goes on or stops, as the original, while another program is the active one |

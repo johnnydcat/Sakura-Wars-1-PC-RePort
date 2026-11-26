@@ -69,15 +69,16 @@ const RECT SETTINGS_BOX = { 340, 283, 490, 342 };      /* the same on the items'
 const RECT SETTINGS_HIT = { 415, 310, 543, 346 };      /* its inside, on the screen (as the game's own boxes') */
 const int SETTINGS_X = 342, SETTINGS_Y = 288, SETTINGS_WIDTH = 120;   /* its label's place, as "quit the game"'s */
 const RECT WIDE_TOP = { 22, 88, 490, 117 }, WIDE_LINE = { 22, 116, 490, 117 }, WIDE_BOTTOM = { 22, 117, 490, 147 };   /* the cursor speed's box */
-const RECT PAGE_TOP = { 22, 23, 490, 52 }, PAGE_MIDDLE = { 22, 52, 490, 312 }, PAGE_BOTTOM = { 22, 312, 490, 342 };  /* the page's one box */
+/* the page's one box: as high as the option menu's boxes it covers, whatever the number of rows */
+const RECT PAGE_TOP = { 22, 23, 490, 52 }, PAGE_MIDDLE = { 22, 52, 490, 312 }, PAGE_BOTTOM = { 22, 312, 490, 342 };
 
-/* The page's rows: the settings in their order, then "back". A row's text is at ROW_Y + 24 * row in the
-   window's text; on the screen that is 27 + 27 further down. */
-const int ROWS = SETTING_COUNT + 1, BACK = SETTING_COUNT;
+/* The page's rows: the settings it shows, in their order (SETTING_PAGE of them), then "back". A row's text is
+   at ROW_Y + 24 * row in the window's text; on the screen that is 27 + 27 further down. */
+const int ROWS = SETTING_PAGE + 1, BACK = SETTING_PAGE;
 const int LABEL_X = 28, VALUE_X = 268, ROW_Y = 27, ROW_HEIGHT = 24;
-const int s_labels[ROWS] = {
-    TEXT_DISPLAY, TEXT_WINDOW_SIZE, TEXT_SMOOTH, TEXT_ASPECT, TEXT_INTEGER, TEXT_REMEMBER, TEXT_BACKGROUND,
-    TEXT_VOLUME, TEXT_PAD, TEXT_DEAD_ZONE, TEXT_LANGUAGE, TEXT_BACK
+const int s_labels[SETTING_COUNT] = {   /* (by setting) */
+    TEXT_DISPLAY, TEXT_WINDOW_SIZE, TEXT_SMOOTH, TEXT_INTEGER, TEXT_REMEMBER, TEXT_BACKGROUND,
+    TEXT_VOLUME, TEXT_PAD, TEXT_DEAD_ZONE, TEXT_LANGUAGE
 };
 
 CDdrawWindow* s_window;
@@ -103,7 +104,6 @@ const char* ValueText(int setting, char* buffer, size_t size)
         if (!value) return PortText(TEXT_AUTO);
         sprintf_s(buffer, size, PortText(TEXT_TIMES), value);
         return buffer;
-    case SETTING_STRETCH: return PortText(value ? TEXT_ASPECT_STRETCH : TEXT_ASPECT_KEEP);
     case SETTING_KEEP_RUNNING: return PortText(value ? TEXT_RUN : TEXT_PAUSE);
     case SETTING_VOLUME: case SETTING_DEAD_ZONE:
         sprintf_s(buffer, size, "%d%%", value);
@@ -142,7 +142,7 @@ void Draw()
         unsigned colour = row == s_cursor ? RED : BLACK;
         int y = ROW_Y + ROW_HEIGHT * row;
         char buffer[64];
-        PutText(s_window, PortText(s_labels[row]), LABEL_X, y, colour);
+        PutText(s_window, PortText(row == BACK ? TEXT_BACK : s_labels[row]), LABEL_X, y, colour);
         if (row != BACK) PutText(s_window, ValueText(row, buffer, sizeof(buffer)), VALUE_X, y, colour);
     }
 }

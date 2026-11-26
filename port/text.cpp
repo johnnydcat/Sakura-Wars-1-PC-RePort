@@ -31,9 +31,6 @@ const Text s_texts[TEXT_COUNT] = {
     /* TEXT_AUTO           */ { L"\x81EA\x52D5", "Auto" },   /* 自動 */
     /* TEXT_TIMES          */ { L"%d\x500D", "x%d" },   /* %d倍 (a window size: %d times the game's 640x480) */
     /* TEXT_SMOOTH         */ { L"\x30B9\x30E0\x30FC\x30B8\x30F3\x30B0", "Smooth scaling" },   /* スムージング */
-    /* TEXT_ASPECT         */ { L"\x753B\x9762\x6BD4\x7387", "Aspect ratio" },   /* 画面比率 */
-    /* TEXT_ASPECT_KEEP    */ { L"\xFF14\xFF1A\xFF13", "4:3" },   /* ４：３ */
-    /* TEXT_ASPECT_STRETCH */ { L"\x5F15\x304D\x4F38\x3070\x3057", "Stretch" },   /* 引き伸ばし */
     /* TEXT_INTEGER        */ { L"\x6574\x6570\x500D\x8868\x793A", "Integer scaling" },   /* 整数倍表示 */
     /* TEXT_REMEMBER       */ { L"\x30A6\x30A3\x30F3\x30C9\x30A6\x4F4D\x7F6E\x8A18\x61B6", "Remember window" },   /* ウィンドウ位置記憶 */
     /* TEXT_BACKGROUND     */ { L"\x975E\x30A2\x30AF\x30C6\x30A3\x30D6\x6642", "In background" },   /* 非アクティブ時 (what the game does while another program is the active one) */

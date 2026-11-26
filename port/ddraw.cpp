@@ -55,9 +55,9 @@ HRESULT Unsupported(const char* what)
     return DDERR_UNSUPPORTED;
 }
 
-/* where the game's screen is in the window: as large as fits, in the screen's shape, centred. With the `stretch`
-   setting it fills the window; with `integer` it is a whole number of times the game's screen (each way, when
-   stretched), if the window has room for one. */
+/* where the game's screen is in the window: as large as fits, in the screen's shape (4:3, always: the game is
+   pictures drawn for that shape), centred; with `integer` it is a whole number of times the game's screen, if
+   the window has room for one. */
 RECT ScreenRect()
 {
     RECT client, r;
@@ -66,10 +66,9 @@ RECT ScreenRect()
     if (cw <= 0 || ch <= 0) { SetRect(&r, 0, 0, GAME_WIDTH, GAME_HEIGHT); return r; }
     int w = cw, h = cw * GAME_HEIGHT / GAME_WIDTH;
     if (h > ch) { h = ch; w = ch * GAME_WIDTH / GAME_HEIGHT; }
-    if (g_port.stretch) { w = cw; h = ch; }
     if (g_port.integer) {
         int nx = cw / GAME_WIDTH, ny = ch / GAME_HEIGHT;
-        if (!g_port.stretch) nx = ny = min(nx, ny);
+        nx = ny = min(nx, ny);
         if (nx >= 1 && ny >= 1) { w = nx * GAME_WIDTH; h = ny * GAME_HEIGHT; }
     }
     SetRect(&r, (cw - w) / 2, (ch - h) / 2, (cw - w) / 2 + w, (ch - h) / 2 + h);

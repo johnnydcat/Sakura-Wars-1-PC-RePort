@@ -3,11 +3,11 @@
    The file is text, a setting a line, `name = value`; `;` or `#` starts a comment. A line that isn't there or
    can't be read leaves its setting as it was (the default); a number out of range is brought into it.
 
-       language = japanese         japanese, english: the port's own texts
+       language = japanese         japanese, english: the port's own texts (not on the page: the game's own
+                                   text is Japanese only)
        fullscreen = 0              1: the borderless full-screen window (Alt+Enter)
        scale = auto                the window's size: auto (the largest that fits), or 1 to 8 times 640x480
        smooth = 0                  1: smooth scaling rather than sharp pixels
-       stretch = 0                 1: the picture fills the window; 0: it keeps 4:3, with black bars
        integer = 0                 1: the picture is a whole number of times 640x480
        remember_window = 1         the window comes back where, and as large as, it was left
        window = LEFT TOP WIDTH HEIGHT    (written by the port: where it was left)
@@ -42,7 +42,6 @@ const Setting s_settings[SETTING_COUNT] = {
     /* SETTING_FULLSCREEN   */ { "fullscreen", &PortOptions::fullscreen, 0, 1, 0, 1, true, false },
     /* SETTING_SCALE        */ { "scale", &PortOptions::scale, 0, 8, 0, 1, true, false },
     /* SETTING_SMOOTH       */ { "smooth", &PortOptions::smooth, 0, 1, 0, 1, true, false },
-    /* SETTING_STRETCH      */ { "stretch", &PortOptions::stretch, 0, 1, 0, 1, true, false },
     /* SETTING_INTEGER      */ { "integer", &PortOptions::integer, 0, 1, 0, 1, true, false },
     /* SETTING_REMEMBER     */ { "remember_window", &PortOptions::remember, 0, 1, 1, 1, true, false },
     /* SETTING_KEEP_RUNNING */ { "run_in_background", &PortOptions::keepRunning, 0, 1, 0, 1, true, false },
@@ -109,7 +108,7 @@ void Apply(int setting, int value)
     switch (setting) {
     case SETTING_FULLSCREEN: PortSetFullscreen(value != 0); break;
     case SETTING_SCALE: PortSetScale(value); break;
-    case SETTING_SMOOTH: case SETTING_STRETCH: case SETTING_INTEGER: PortDisplayChanged(); break;
+    case SETTING_SMOOTH: case SETTING_INTEGER: PortDisplayChanged(); break;
     case SETTING_VOLUME: PortVolumeChanged(); break;
     case SETTING_PAD: PortPadChanged(); break;
     }
