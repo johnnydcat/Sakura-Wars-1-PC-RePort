@@ -23,6 +23,8 @@ which then gets only the programs. What it does:
   installer's packages bring the compiler, a checkout takes the one on the PATH). That needs Microsoft's headers
   and libraries, which xwin downloads from Microsoft once you accept Microsoft's licence for them
   (--accept-ms-license; https://go.microsoft.com/fwlink/?LinkId=2086102), or which --sdk DIR has already.
+  The build takes minutes, so what can stop the installing is looked at before it: SOURCE and its program, the
+  patch, the game's files, whether FOLDER can be written to, the compiler and Microsoft's files.
 
 It runs on Linux as well, where the port is played with Wine: there it also writes sakura1.sh into FOLDER, which
 starts the game.
@@ -247,6 +249,17 @@ def room(folder: Path, wanted: int) -> None:
         raise InstallError(f"{at} has {free >> 20} MB free: {wanted >> 20} MB are needed")
 
 
+def writable(folder: Path) -> None:
+    """Stops unless files can be written into folder; makes it if it isn't there."""
+    probe = folder / ".sw1port-write-test"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError as e:
+        raise InstallError(f"{folder} can't be written to: {e.strerror or e}") from None
+
+
 def write(path: Path, data: bytes) -> None:
     """Writes the file, over one that is read-only too (what is copied off a disc is)."""
     if path.exists():
@@ -443,7 +456,7 @@ def main() -> int:
         ui.say(f"Source: {'the DVD' if kind == 'dvd' else 'an installed game'}, {source}")
         if kind == "dvd" and dest == source:
             raise InstallError("the game can't be set up on its own disc: name another folder")
-        # the program first: what can go wrong goes wrong before a gigabyte is copied
+        # the program first: what can go wrong goes wrong before the port is built and a gigabyte is copied
         path, program, what = original(programs(source, kind))
         if what == "unprotected":
             ui.say(f"Original program: {path} is the unprotected one" + (" (the patch isn't needed)" if args.xdelta else ""))
@@ -455,15 +468,17 @@ def main() -> int:
         else:
             program = patched(path, program, args.xdelta)
             ui.say(f"Original program: {path} patched with {args.xdelta.name}: the unprotected one")
-        if args.build:
-            args.port = portbuild.build(program, ui, args.accept_ms_license, args.sdk.resolve() if args.sdk else None)
         missing, differ = check_dvd(source) if kind == "dvd" else check_installed(source, ui, deep=False)
         for name in differ[:10]:
             ui.say(f"  differs from the game's own: {name}")
         if missing:
             raise InstallError(f"{len(missing)} of the game's files are missing from {source}: "
                                + ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else ""))
-        dest.mkdir(parents=True, exist_ok=True)
+        writable(dest)
+        if args.build:   # (last of all that can stop it: it takes minutes)
+            sdk = args.sdk.resolve() if args.sdk else None
+            portbuild.check(args.accept_ms_license, sdk)
+            args.port = portbuild.build(program, ui, args.accept_ms_license, sdk)
         if kind == "dvd":
             copy_dvd(source, dest, args.force, ui)
         elif dest != source:
