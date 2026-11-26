@@ -28,7 +28,7 @@ import portbuild  # noqa: E402
 
 STEPS = ("Checks", "Source", "Files", "Program", "Build", "Requirements", "Install")
 BUILD, READY, LAST = 4, 5, 6   # the pages that are asked about by number
-OK, BAD, NOTE = "✓", "✗", "•"
+OK, BAD, NOTE = "OK", "No", "-"   # the marks of the first page's rows (plain letters: every font has them)
 WRAP = 500
 
 
@@ -257,7 +257,7 @@ class App(tk.Tk):
         for good, title, detail in rows:
             row = ttk.Frame(self.body)
             row.pack(anchor="w", fill="x", pady=3)
-            ttk.Label(row, text=OK if good else NOTE if good is None else BAD, width=2,
+            ttk.Label(row, text=OK if good else NOTE if good is None else BAD, width=3,
                       style="Good.TLabel" if good else "TLabel" if good is None else "Bad.TLabel").pack(side="left", anchor="n")
             column = ttk.Frame(row)
             column.pack(side="left")
@@ -384,7 +384,7 @@ class App(tk.Tk):
                 return
             self.program, self.checked = program, True
             self.unprotected = program[1] if program[2] == "unprotected" else None
-            text = f"{OK} All {count:,} files of the game are there"
+            text = f"All {count:,} files of the game are there"
             if differ:
                 text += (f"; {len(differ):,} are not as the DVD has them (changed, or damaged) and will be taken as they are:\n"
                          + "\n".join(differ[:5]) + ("\n..." if len(differ) > 5 else ""))
@@ -404,7 +404,7 @@ class App(tk.Tk):
         path, data, what = self.program
         self.heading("The original program")
         if what == "unprotected":
-            self.text(f"{OK} {path} is the unprotected ADVcore.exe the port is built from. No patch is needed.", "Good.TLabel")
+            self.text(f"{path} is the unprotected ADVcore.exe the port is built from. No patch is needed.", "Good.TLabel")
             return
         self.text((f"{path} is the DVD's copy-protected program ({len(data):,} bytes)." if what == "protected" else
                    f"{path} is not a program this knows ({len(data):,} bytes, SHA-256 {install.sha256(data)[:16]}...).")
@@ -460,7 +460,7 @@ class App(tk.Tk):
                 self.patch_result.configure(text=error, style="Bad.TLabel")
                 return
             self.unprotected, note = result
-            self.patch_text = f"{OK} Patched, it is the unprotected program the port is built from. {note}"
+            self.patch_text = f"Patched, it is the unprotected program the port is built from. {note}"
             self.patch_result.configure(text=self.patch_text, style="Good.TLabel")
             if self.page == 3:
                 self.next_button.configure(state="normal")
@@ -472,7 +472,7 @@ class App(tk.Tk):
     def page_build(self) -> None:
         if self.plan == "prebuilt":
             self.heading("The port's program")
-            self.text(f"{OK} It is built already, and is installed as it is: {install.PORT}", "Good.TLabel")
+            self.text(f"It is built already, and is installed as it is: {install.PORT}", "Good.TLabel")
             return
         if self.plan == "none":
             self.heading("The port's program")
@@ -487,7 +487,7 @@ class App(tk.Tk):
         work = portbuild.work_dir()
         if not portbuild.sdk_lacks(portbuild.sdk_default()):
             self.sdk_here = True
-            self.text(f"{OK} Microsoft's headers and libraries, which the build needs, are here from an earlier "
+            self.text(f"Microsoft's headers and libraries, which the build needs, are here from an earlier "
                       f"run ({portbuild.sdk_default()}). Nothing is downloaded.", "Good.TLabel")
         else:
             self.sdk_here = False
@@ -530,7 +530,7 @@ class App(tk.Tk):
                 folder = self.sdk_folder.get().strip()
                 lacks = portbuild.sdk_lacks(Path(folder)) if folder else ["a folder"]
                 ready = not lacks
-                note = "" if not folder else f"{OK} It has them." if ready else f"{BAD} It has no " + ", ".join(lacks[:3]) + "."
+                note = "" if not folder else "It has them." if ready else "It has no " + ", ".join(lacks[:3]) + "."
             if self.sdk_result.winfo_exists():
                 self.sdk_result.configure(text=note, style="Good.TLabel" if ready else "Bad.TLabel")
         self.next_button.configure(state="normal" if ready else "disabled")
@@ -542,11 +542,11 @@ class App(tk.Tk):
         needs = install.requirements(install.PORT)
         lacking = [(name, link) for name, there, link in needs if not there]
         if not lacking and os.name != "nt":
-            self.text(f"{OK} Nothing to install. Here the port is played with Wine, and its text is drawn with a "
+            self.text("Nothing to install. Here the port is played with Wine, and its text is drawn with a "
                       "Japanese font of the system; both are there:", "Good.TLabel")
             self.text(", ".join(name for name, _, _ in needs), pady=(0, 14)).configure(foreground="#666666")
         elif not lacking:
-            self.text(f"{OK} Nothing to install. The port has its C++ runtime, its DirectDraw, its DirectInput and its "
+            self.text("Nothing to install. The port has its C++ runtime, its DirectDraw, its DirectInput and its "
                       "movie decoder built in; the rest is what Windows comes with, and it is all here:", "Good.TLabel")
             self.text(", ".join(name for name, _, _ in needs), pady=(0, 14)).configure(foreground="#666666")
         else:
@@ -557,7 +557,7 @@ class App(tk.Tk):
             for name, link in lacking:
                 row = ttk.Frame(self.body)
                 row.pack(anchor="w", pady=2)
-                ttk.Label(row, text=f"{BAD} {name}", style="Bad.TLabel", width=18).pack(side="left")
+                ttk.Label(row, text=name, style="Bad.TLabel", width=18).pack(side="left")
                 if link and link not in shown:
                     shown.add(link)
                     label = ttk.Label(row, text=link[0], style="Link.TLabel", cursor="hand2")
@@ -644,12 +644,12 @@ class App(tk.Tk):
             self.next_button.configure(state="normal")
             buttons = ttk.Frame(self.after_install)
             if result:
-                self.install_status.configure(text=f"{OK} Installed. The game is ready in {dest}.", style="Good.TLabel")
+                self.install_status.configure(text=f"Installed. The game is ready in {dest}.", style="Good.TLabel")
                 play = [str(dest / "ADVcore.exe")] if os.name == "nt" else [str(dest / install.LAUNCHER)]
                 ttk.Button(buttons, text="Play", command=lambda: subprocess.Popen(play, cwd=dest)).pack(side="left", padx=(0, 8))
             else:
                 self.install_status.configure(
-                    text=f"{OK} The game's files are in {dest}. The port isn't built yet: build it with the original "
+                    text=f"The game's files are in {dest}. The port isn't built yet: build it with the original "
                          "program this wrote, then run this installer again (the files are left as they are).", style="TLabel")
                 box = tk.Text(self.after_install, height=2, width=74, font=self.mono, relief="solid", borderwidth=1, wrap="none", padx=6, pady=4)
                 box.insert("1.0", f"python tools/configure.py --orig \"{dest / install.ORIGINAL}\"\nninja")
