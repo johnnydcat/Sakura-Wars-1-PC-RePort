@@ -1,7 +1,7 @@
-# English patch: pictures with text, and the movies' subtitles
+# English patch: pictures with text, sounds, and the movies' subtitles
 
 The message text is another part of the work. This is about what text can't reach: the pictures that have words
-drawn in them, and the movies. Nothing of the game's or of the Saturn translation's is in this repository; the
+drawn in them, the sounds, and the movies. Nothing of the game's or of the Saturn translation's is in this repository; the
 tools below read your own copies and write to a folder of yours outside it.
 
 ## How it works in the game
@@ -9,15 +9,96 @@ tools below read your own copies and write to a folder of yours outside it.
 Start the port with `-english` (`PortOptions::english`). Then:
 
 - a file the game opens to read is taken from the game folder's `ENGLISH` folder if it is there, by the same
-  relative path (`ENGLISH\SAKURA1\TITLE\TITLE1.SPR` for `SAKURA1\TITLE\TITLE1.SPR`). This is in `port/english_assets.cpp`:
-  the game's file access (`FileOpenPath`, `FileExistsPath` in `game/src/text_00414130.cpp`) calls `CreateFile`, which
-  `compat/port_win.h` gives to `Port_CreateFileA`. `game/` is not changed. Nothing is written under `ENGLISH`, and
-  without `-english` nothing is looked for there. Not replaced this way: the sounds (the game opens them with `mmioOpen`),
-  and a file opened by a full path.
+  relative path (`ENGLISH\SAKURA1\TITLE\TITLE1.SPR` for `SAKURA1\TITLE\TITLE1.SPR`). This is in
+  `port/english_assets.cpp`: `compat/port_win.h` gives the game's calls that open a file to the port's functions
+  there, and all of them ask one function, `PortEnglishPath`, which file to open. `game/` is not changed. The
+  next part has the rules.
 - a movie `MOVIE\MOVIEnnn.MPG` is subtitled from `ENGLISH\MOVIE\MOVIEnnn.srt` (SubRip, UTF-8) if it is there:
   `port/movie.cpp` stretches the frame to its size on the screen on a surface of its own, has the text of the
   moment drawn on it (white, edged in black, centred at the bottom, wrapped to the movie's width), and puts that
   on the screen.
+
+## Which files are replaced
+
+Every way the game opens a file, and what goes through it:
+
+| the game calls | for | replaced |
+|---|---|---|
+| `CreateFile` to read (`FileOpenPath`, mode 0, in `game/src/text_00414130.cpp`) | all the data: pictures (`.SPR`), scripts and message tables (`MACRO`), maps and battle data (`.DAT`), a sound's first 2,048 bytes (`StreamReadHeader`), a `.BMP`'s header; and the saves | yes: `Port_CreateFileA`; not the saves |
+| `CreateFile` with no access (`FileExistsPath`) | whether a file is there (`FileFind`, `FileExists`), and a disc's `DiskN.id` | yes, so a file that is only in `ENGLISH` counts as there; not `DiskN.id` |
+| `CreateFile` to write (`FileOpenPath`, mode 1), `CopyFile`, `DeleteFile` | the saves and the settings (`save\system.dat`, `key.dat`, `minigame.dat`, the `.sav` files) | never |
+| `mmioOpen` (`StreamOpenFile`, `SeLoadWave` in `game/src/text_00411E80.cpp`) | a sound's data: the music (`sakura1\bgm`), the voices (`sakura1\voice\NNNN.wav`, `sakura2\voice`, `sakura3\voice`), the sound effects (`se`, `system\se`) | yes: `Port_mmioOpenA` |
+| `LoadImage` from a file (`LoadBitmapFile` in `game/src/text_00405390.cpp`) | a `.BMP` picture (`LoadPicture` tries it when the file does not load as a `.SPR`) | yes: `Port_LoadImageA` |
+| DirectShow's `RenderFile` (the movie player) | `MOVIE\MOVIEnnn.MPG` | yes: the port plays the movies itself (`port/movie.cpp`) and asks `PortEnglishPath` |
+| `fopen` (`game/src/text_0040D410.cpp`) | `UnitBG.DEF`, `UnitAnm.DEF`: lists the debug menu reads, which the game does not come with | no |
+
+The game uses no other way (no `OpenFile`, `_lopen`, `PlaySound`, or a DirectSound or ACM call that takes a file's
+name; the registry is answered by the port).
+
+The rules, in one place (`GamePath`, `Look` and `Find` in `port/english_assets.cpp`):
+
+- only with English on (`-english`, or `language = english` in `SAVE\port.ini`). With Japanese, no path is looked
+  at and nothing is looked for.
+- only a file opened to read, or asked whether it is there. Nothing is ever written under `ENGLISH`.
+- the stand-in must be there: `ENGLISH\<path>` for the game's `<path>`.
+- the path is the file's place in the game's folder. The game names a file three ways: by that path as it is,
+  after the install folder (`.\`, which is the game's folder in the port), and after a CD drive's root
+  (`D:\`, for a file left on the disc). All three give the same stand-in, and so does a full path of a file
+  under the game's folder. The case, `/` for `\`, `.\` and `..`, a short `NAME~1` form and spaces at the end
+  make no difference. A file anywhere else is opened as it is.
+- never the saves and the settings: nothing of `SAVE` is replaced, read or written.
+- never a disc's `DiskN.id` (by it the game tells which disc is in a drive), and nothing of `ENGLISH` itself.
+- an English message table (it starts with `SW1E`: `port/english.cpp`) has the path of the game's table it goes
+  with and is not a stand-in: the game reads its own table, and the port the English one beside it.
+- a sound the game could not play is not used: see below.
+- a file is looked into once (for `SW1E`, and a sound's format); what was found counts until the game is closed.
+
+`port.log` (`-log`) names each stand-in once, the first time it is read: `english: ENGLISH\sakura1\voice\0120.wav`.
+
+## Sounds
+
+A sound is replaced as any other file: `ENGLISH\sakura1\voice\0120.wav` for the voice `sakura1\voice\0120.wav`.
+The game reads a sound in two steps, its first 2,048 bytes with `CreateFile` and its data with `mmioOpen`; both
+now get the same file.
+
+The game's own sounds are of two formats: MS ADPCM (format tag 2; 22,050 Hz, mono, and stereo for the music),
+which Windows' ACM converts as it plays, and PCM (22,050 Hz, 16 bits, mono; one at 44,100 Hz). A stand-in may be
+either, at its own rate and length. What it must keep, because of how the game reads it (`StreamReadHeader`,
+`StreamOpenAcm`, `StreamCreateBuffer`):
+
+- a RIFF WAVE file whose `fmt ` chunk comes first (`WAVEfmt ` at byte 8), and whose `data` chunk starts in the
+  first 2,048 bytes. The game does not walk the chunks: it looks for the letters `data` from the format on, so
+  no chunk before the data may have those four letters in it. Chunks between the two (`fact`, `LIST`) are fine
+  otherwise;
+- PCM: mono or stereo, 8 or 16 bits, 8,000 to 48,000 Hz, with the block size and the bytes a second that go
+  with those. 16 bits is the one to use: the game fills what it has not written yet with zeros, which is silence
+  only at 16 bits;
+- another format: one Windows' ACM converts to PCM within the same limits (MS ADPCM as the game's own);
+- some data, and no more of it than the file has;
+- a path of at most 127 letters (`mmioOpen`'s limit).
+
+A stand-in that fails one of these is not used. The game's own sound is played, and the log says which rule:
+`english: ENGLISH\sakura1\voice\0121.wav is not used, the game's own sound is played: it is not of 8 or 16 bits`.
+(The game itself checks none of this: with a format DirectSound refuses it would use a buffer it did not get.)
+All 4,589 of the game's own sounds pass the check.
+
+Not checked, to know when making a sound:
+
+- the game reads a streamed sound (the music, the voices, most sound effects) to the end of the file, not to
+  the end of the `data` chunk, and stops it when the data's length has played, to within a frame or so: a tag
+  after the data may be heard as a click. Save without tags at the end.
+- music that loops has the letters `loop` and a 32-bit number right after the `data` chunk's size, before the
+  sound itself and not counted in that size. The number is where the loop goes back to: for PCM in bytes of the
+  data, for ADPCM in bytes of the converted sound divided by (channels x rate / 22,050). Without `loop` the
+  music plays once and stops. (Read from the code; no looping stand-in was tried.)
+- the length is free where the game only waits for the voice to end, or does not wait at all: a message's
+  voice plays until it ends or the next voice stops it, and the mouth moves by the voice's play position
+  while it lasts. The ending is the exception: its pictures and lines are timed by the play position of what
+  it plays as a voice (`sakura1\bgm\otome.wav`, `sakura1\voice\6003.wav`: `EndingStep`), so a sound of
+  another length or tempo there puts them out of step.
+- the sound effects the game keeps in memory (`SeLoadStatic`: the menus' `sakura1\system\se\TE00` to `TE16`,
+  and the minigames' and the battles' lists) are read whole when they are loaded, chunk by chunk as a RIFF file
+  is meant to be read; the same rules hold for them.
 
 ## The .SPR files (`tools/spr.py`)
 
