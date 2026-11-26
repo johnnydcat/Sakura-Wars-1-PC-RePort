@@ -551,6 +551,8 @@ def build_strings(args, jp, en, glyphs):
                 "# the first [ and the last ]; \\n is a new line (\\r, \\t likewise), \\\\ a backslash. An empty =[] leaves the Japanese.\n"
                 "# The game places a string by its Japanese length, 12 pixels a byte (a Japanese character is two): an\n"
                 "# English text of as many letters as the Japanese has bytes stands where it stood.\n"
+                "# The trust panel's numbers are built of a format (%s) and pieces, a character each: the port builds the\n"
+                "# English line of their English (docs/english.md).\n"
                 "# tools/english.py writes this file again keeping what you filled in.\n")
         last = None
         for file, text in strings:

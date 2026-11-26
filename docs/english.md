@@ -112,8 +112,8 @@ The PC program has 610 Japanese strings in its source, 514 outside the debug men
 | the option menu, with the keys' and the pad's names (`text_00437650.cpp`) | 127 |
 | the extras: the scenes' and movies' titles, "insert disc" (`text_00430EC0.cpp`) | 85 |
 | the save menu (`text_004172F0.cpp`) | 45 |
-| the trust panel: the names, the words for a change (`text_0043E090.cpp`) | 28 |
-| the title's menu (`text_00434C30.cpp`) | 7 |
+| the trust panel: the names, the words for a change, the numbers' pieces (`text_0043E090.cpp`) | 28 |
+| the title's menu: its lines (`text_00434C30.cpp`) | 7 |
 | the eye-catch's menu: save, the members, go on (`text_00421090.cpp`) | 3 |
 | the errors' boxes: DirectX, a file missing, not installed, already running | 5 |
 | the lost children minigame's talk (`text_00450F80.cpp`) | 87 |
@@ -152,6 +152,18 @@ font, a line 24 pixels below the last: four English lines take what three Japane
 lost children minigame is built in 128 bytes: its English, with a name and a colour put in, must stay under
 that. `-minigame N` starts in a minigame (3 the cooking, 4 the cards, 6 the lost children), for tests.
 
+The minigames' object files (`sakura3\od\mg_*.od`, read by `MgGetString`) have **no text** to translate. Each
+has a table of up to 256 strings (474 in the sixteen files), and none has a Japanese character: they are the
+names of voice files (the card game's lines against each partner, and one voice in each other minigame), of
+a tune and of the partner's pictures (`file.spr,number`), and the lip timings of the voiced lines (letters
+`a i u e o n`, given to `MgStartTalk`). The partners' lines in the card game are voices without text, in the
+original too. The other minigames (the shooting, the slot machine, the cleaning, the swimming, the koi-koi menu) print
+no text either: what they show is pictures. On the Saturn their programs (`MINISHOT.BIN`, `MINISLOT.BIN`,
+`MINISOJI.BIN`, `MINISWIM.BIN`) differ from the Japanese ones in a block of 6 to 9 KB that reads as pictures
+drawn again (runs of pixel values, not packed), in four blocks all the minigames' programs share, and, in
+`MINISHOT.BIN`, in three short texts of glyph numbers: nothing the PC has a string for, so
+`tools/english_minigames.py` leaves them out.
+
 Apart from that, the Saturn translation has **no text** to take them from. The Saturn program does not hold these strings
 as Shift-JIS (one of 495 is found in its files), and the translated program files hold next to no English
 text: `SAKURA` 1 new string, `SLG.BIN` and `0SLG.BIN` none, each `WKLnn.BIN` 6 or 7. Its menus are pictures and
@@ -171,11 +183,24 @@ The text is what stands between the first `[` and the last `]`, so that spaces a
 centres its labels with them); `\n` is a new line (`\r`, `\t` likewise), `\\` a backslash; an empty `=[]`
 leaves the Japanese. The game places a string by its Japanese length, 12 pixels a byte, a Japanese character
 being two: an English text of as many letters as the Japanese has bytes stands where it stood. Strings the
-program builds from pieces (`%s` and the like) are drawn as built, and are found only if the whole is listed.
-The file is UTF-8 and can hold any language the font has.
+program builds from pieces (`%s` and the like) are drawn as built, and are found only if the whole is listed;
+the trust panel's are the exception (below). The file is UTF-8 and can hold any language the font has.
 
-Many labels are not text at all but pictures (the battle's commands, the title's menu, most headings): those
-belong with the other pictures.
+The trust panel (the eye-catch's "members" choice: a panel a member, 128 pixels of text across, three lines).
+Its first side is a name and two words, each a string of the list. Its other side is three lines of numbers
+that the game builds with `wsprintf` from a format (`%s`, a plus sign, `%s`; another for two digits), a
+character for the kind and full-width digits: the built line is in no list. So the game tells the port what it
+built and of what, and the port builds the line's English the same way: the format's English with each `%s`
+replaced by the next piece's English (a format or a piece without English is taken as it is). Fill in the two
+formats, the three kinds and the ten digits; a piece of one character is used only so, never drawn for a
+character of the same look elsewhere. A line of English wider than the panel's 128 pixels (eight letters of
+this font) is drawn with narrower letters, as narrow as it takes (fourteen letters were tried and read well). Only
+the trust panel does this.
+
+Many labels are not text at all but pictures (the battle's commands, most headings, the title menu's heading and
+ribbon): those belong with the other pictures. The title menu's lines themselves are text: the seven strings of
+`text_00434C30.cpp` are drawn by `DrawTitleMenu` (`WindowDrawSpriteText`, the 32-pixel font; those the game's
+state calls for, four of them in the test's picture), and their English shows at the title.
 
 The speaker's name: the tables have none. The field after a message's voice, which looks like a name's offset,
 is its lip timing (`a i u e o n`, a `.` between characters), in both versions; the speaker is the face shown.
@@ -247,8 +272,10 @@ that stand in for the game's own (`docs/english-assets.md`) leave it out by its 
 reads its own table. The game's source has
 lines for it, each marked `PORT:`: the two places a message table is loaded and the one a message is found
 (`text_00424140.cpp`), the font of a message's characters (`text_00401000.cpp`), a choice's text and font
-(`text_00422800.cpp`, `text_0041B880.cpp`), and the minigames' text (`text_0044A260.cpp`: `MgPrintf` and
-`MgUpdateText`; `text_00450F80.cpp`: the lost children's pieces). Without `-english` each of them does what it did.
+(`text_00422800.cpp`, `text_0041B880.cpp`), the minigames' text (`text_0044A260.cpp`: `MgPrintf` and
+`MgUpdateText`; `text_00450F80.cpp`: the lost children's pieces), and the trust panel (`text_0043E090.cpp`: the
+lines `FormatTrustValue` builds, and the width its text is to fit in). Without `-english` each of them does what
+it did.
 
 ## What is left in Japanese
 

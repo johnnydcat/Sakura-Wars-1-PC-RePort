@@ -92,3 +92,24 @@ as the original has it unless it can go wrong.
   `packaging/ci_python.ps1` (Python 3.12.10 for the Windows job) was not run, only read by PowerShell's parser.
   The Windows package was built and used on Windows 11 with Python 3.10 and without Windows' C runtime in it;
   it has not been started on a newly installed Windows 10 or 11, nor built with Python 3.12.
+
+## English (`-english`, the `english-patch` branch): not checked yet
+
+`docs/english.md` says what was counted and seen. Not done:
+
+- Changing the language by hand in the middle of a scene (the settings' page): the next message should come in
+  the other language, and the scene go on.
+- The drafted messages (`--extra`: the lines the translation lacks) on screen. Only their widths and line counts
+  were checked by the tool; none was looked at in its scene.
+- The 57 messages with one word replaced, which now get the Saturn's English (`word`): counted, not looked at in
+  their scenes (the trial's choices in 0109, the shop in 0400, chapters 8 and 9's 60000 block).
+- The card game's tutorial (`-minigame 4,3`) beyond its first minute: the rest of its lines were checked by
+  their length only.
+- The minigames' talk from the translation (`tools/english_minigames.py`): its places in the Saturn programs are
+  those of the Japanese game and of translation v2.1. Another release of either should be passed over with a
+  line saying so; none was at hand to try.
+- The trust panel in English. Seen: both sides through the debug menu's eye-catch (`-debug`, page 4, twelfth
+  row: chapter 5 with four members' values set, others by `-var`), with short pieces and with long ones drawn
+  narrower, a change of ten (the format with two digits), a fallen trust's words, and the Japanese unchanged.
+  Not seen: the panel from a story's eye-catch; a language whose letters are not ASCII in a built line; the
+  narrower letters with a font standing in for MS Gothic (Wine).
