@@ -103,7 +103,12 @@ struct Device final : IDirectInputDeviceA {
        0 A   1 B   2 X   3 Y   4 LB   5 RB   6 LT   7 RT   8 Start   9 Back
 
    which with the game's own defaults makes A and X "OK", B "cancel", the triggers "skip" and Start the menu.
-   The directional pad and the left stick are both the directions. */
+   The directional pad and the left stick are both the directions.
+
+   While a multimedia joystick is read, the XInput pads are still looked for every 3 seconds (and when Windows
+   says a device came or went), and one found is taken instead. Windows may list a joystick with nothing behind it
+   ("Microsoft PC-joystick driver"): with only the first look, an Xbox pad unplugged and plugged in again was never
+   taken back, for that joystick had been taken meanwhile. */
 
 struct XState { DWORD packet; WORD buttons; BYTE leftTrigger, rightTrigger; SHORT lx, ly, rx, ry; };
 typedef DWORD (WINAPI *XGetState)(DWORD, XState*);
@@ -117,10 +122,9 @@ DWORD s_padLooked;        /* when the pads were last looked for (GetTickCount) *
 bool s_padLookNow = true;
 unsigned char s_testPad[PORT_PAD_COUNT];
 
-void FindPad()
+/* An XInput pad, if one is connected: it is taken (true). */
+bool FindXInputPad()
 {
-    s_padLooked = GetTickCount();
-    s_padLookNow = false;
     if (!s_xinputTried) {
         s_xinputTried = true;
         static const char* const names[] = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
@@ -131,7 +135,15 @@ void FindPad()
     }
     XState x;
     for (DWORD i = 0; s_xinput && i < 4; ++i)
-        if (s_xinput(i, &x) == ERROR_SUCCESS) { s_padKind = 1; s_padIndex = i; PortLog("Game pad: XInput pad %u\n", i); return; }
+        if (s_xinput(i, &x) == ERROR_SUCCESS) { s_padKind = 1; s_padIndex = i; PortLog("Game pad: XInput pad %u\n", i); return true; }
+    return false;
+}
+
+void FindPad()
+{
+    s_padLooked = GetTickCount();
+    s_padLookNow = false;
+    if (FindXInputPad()) return;
     UINT count = joyGetNumDevs();
     for (UINT i = 0; i < count && i < 16; ++i) {
         JOYINFOEX info = { sizeof(info), JOY_RETURNX | JOY_RETURNY | JOY_RETURNBUTTONS };
@@ -158,7 +170,10 @@ void ReadPad(DIJOYSTATE* state)
     bool up = false, down = false, left = false, right = false;
     bool mine = g_port.background || GetForegroundWindow() == PortWindow();   /* another program's pad use isn't the game's */
     if (g_port.nopad) s_padKind = 0;   /* (the setting can change while the game runs) */
-    if (!s_padKind && !g_port.nopad && (s_padLookNow || GetTickCount() - s_padLooked > 3000)) FindPad();
+    if (!g_port.nopad && s_padKind != 1 && (s_padLookNow || GetTickCount() - s_padLooked > 3000)) {
+        if (!s_padKind) FindPad();
+        else { s_padLooked = GetTickCount(); s_padLookNow = false; FindXInputPad(); }   /* (a joystick: an XInput pad goes first) */
+    }
     if (s_padKind == 1) {
         XState x;
         if (s_xinput(s_padIndex, &x) != ERROR_SUCCESS) { s_padKind = 0; s_padLooked = GetTickCount(); PortLog("Game pad: gone\n"); }

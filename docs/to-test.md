@@ -75,21 +75,23 @@ as the original has it unless it can go wrong.
   cursor moved in circles: the title's menu and a waiting message went from about 10 pictures a second to 60.
   Looked at by hand on 2026-11-26 and right: the title's menu, a waiting message, the theatre on foot, a battle
   and a minigame (nothing flickers or slows where the cursor moves).
-- Linux with Wine (2026-11-24, Wine 10, Ubuntu 26.04 under WSL): started, played into a new game and into battle
-  0's opening with a test's input, text right with IPA Gothic. Not done: listening to the sound, a real pad, a
-  long session, full screen (Alt+Enter), the installer from a DVD mounted there, and what the text looks like
-  with no Japanese font installed.
-- Text with another font than MS Gothic (`Port_CreateFontIndirectA`, `StandIn` in `port/win.cpp`). On a Linux
-  of its own the text was a third smaller and the title's menu off centre (Wine's stand-in there). Reproduced
-  under WSL with only Noto Sans CJK installed, and mended: the title's menu and a three-line message then look
-  as with MS Gothic. To look at on that Linux: the same two screens, the save menu, the battle's windows, a
-  minigame's text (its font is another size), and the trust panels.
-- A game pad in the hand (`port/dinput.cpp`). Only a test's pretended presses were tried (`gamerun.py --pad`: A
-  starts a game and goes through messages, down and the triggers register). To try: an XInput pad's buttons and
-  both its directional pad and left stick; plugging it in and out while the game runs; the options' pad
-  configuration; a pad that isn't XInput (its buttons come in its own order). On the machine this was written
-  on Windows lists a joystick 1 ("Microsoft PC-joystick driver") with no pad known to be plugged in: if the
-  cursor ever drifts by itself, that device is why, and `-nopad` turns the pad off.
+- Linux with Wine. By hand on 2026-11-26 on a Linux of its own: the AppImage installs, the sound plays,
+  Alt+Enter and the other display settings work; a chapter played through. With no Japanese font installed the
+  title's menu stood left of its middle: a stand-in font's characters are narrower than MS Gothic's, and the
+  game places text by MS Gothic's widths. A stand-in's text is now drawn a character at a time in MS Gothic's
+  places (`port/win.cpp`); under Wine in WSL with only Droid Sans Fallback, the menu is in its middle again.
+  Not seen: that on the Linux of its own, a real pad there, and the installer from a DVD mounted there.
+- Text with another font than MS Gothic (`Port_CreateFontIndirectA`, `StandIn` in `port/win.cpp`): since
+  2026-11-26 each character is drawn in MS Gothic's place for it (see Linux with Wine above). To look at with
+  such a font: a message of three lines, the save menu, the battle's windows, a minigame's text (its font is
+  another size), and the trust panels.
+- A game pad in the hand (`port/dinput.cpp`). By hand on 2026-11-26 with an Xbox pad: buttons, the
+  directional pad and the stick, the settings' pad switch and dead zone, the options' pad configuration. Unplugged
+  and plugged in again, it did nothing until the game was started again: once it was gone, the port took the
+  joystick Windows lists with nothing behind it ("Microsoft PC-joystick driver") and looked no more for an XInput
+  pad. It now looks for one every 3 seconds while on a joystick, and takes it. Not tried yet: that with the pad.
+  Nor a pad that isn't XInput (none at hand). In battles the stick moves the cursor twice as fast across as up
+  and down: the game's own (`SlgMoveMapCursor` moves it by twice the step across), so it stays.
 - The option menu's items' box where it is greyed (the title's; 2026-11-25). The mouse over it no longer lights
   the settings' box: it is left to the game, which, as the original's code does, turns the greyed label red and,
   on a click, opens the items' menu (empty there). Seen by a test's cursor and pictures at the title, with the
