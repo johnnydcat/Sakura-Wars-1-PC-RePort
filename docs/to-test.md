@@ -24,7 +24,8 @@ once it has been played and looked right.
   before it is set up, now skipped (`SlgCommWinInput`).
 - The settings (`SAVE\port.ini`, the option menu's page; 2026-11-25). Seen by a test's keys and pictures: the box
   and the page at the title, in a scene and in a battle, in both languages, by keys and by clicks; a change written and read back; the
-  window's size, full screen, stretch and integer scaling, by the sizes the port logs. Not tried, for they need a
+  window's size, full screen and integer scaling, by the sizes the port logs (the stretched picture was
+  taken out on 2026-11-26: the game is always shown 4:3). Not tried, for they need a
   hand, an ear or the active window: the volume by ear (the log shows every buffer given the new one) and in a
   movie; the window coming back where it was dragged to (a place written in the file is taken); Alt+Enter being
   remembered; "in background: run" with another program in front; the pad switched off and the dead zone with a

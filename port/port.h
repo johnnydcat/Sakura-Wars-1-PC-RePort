@@ -23,7 +23,6 @@ struct PortOptions {
     int nopad;        /* no game pad is read */
     int multi;        /* a second copy of the game may run (tests side by side) */
     int english;      /* the port's own texts in English rather than Japanese (the language setting, -english) */
-    int stretch;      /* the picture fills the window; 0: it keeps the game's 4:3, with black bars */
     int integer;      /* the picture is a whole number of times the game's screen, where the window has room */
     int remember;     /* the window's place and size are kept for the next run */
     int keepRunning;  /* the game goes on while another program is the active one (the setting; `background` is the tests') */
@@ -34,9 +33,13 @@ extern PortOptions g_port;
 
 /* the settings (port/settings.cpp) */
 enum PortSetting {
-    SETTING_FULLSCREEN, SETTING_SCALE, SETTING_SMOOTH, SETTING_STRETCH, SETTING_INTEGER, SETTING_REMEMBER,
+    SETTING_FULLSCREEN, SETTING_SCALE, SETTING_SMOOTH, SETTING_INTEGER, SETTING_REMEMBER,
     SETTING_KEEP_RUNNING, SETTING_VOLUME, SETTING_PAD, SETTING_DEAD_ZONE, SETTING_LANGUAGE, SETTING_COUNT
 };
+/* The settings the option menu's page shows: those before this one. The language is not among them: the game's
+   own text is Japanese only, so there is nothing to choose (the port's own texts follow `language` in the file
+   and -english). */
+enum { SETTING_PAGE = SETTING_LANGUAGE };
 void PortSettingsLoad();                        /* SAVE\port.ini into g_port (before the command line is read) */
 int PortSettingGet(int setting);                /* as it is now */
 void PortSettingSet(int setting, int value);    /* changes it at once, and writes the file */
