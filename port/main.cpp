@@ -34,13 +34,14 @@
 #include <wchar.h>
 #include "port.h"
 
-PortOptions g_port = { 0, 0, 0, 0, 0, 0, -1, -1 };   /* (the rest 0; PortSettingsLoad sets the settings) */
+PortOptions g_port = { 0, 0, 0, 0, 0, 0, -1, -1, -1 };   /* (the rest 0; PortSettingsLoad sets the settings) */
 
 extern "C" int Port_DebugEnabled(void) { return g_port.debug; }
 extern "C" int Port_UnlockEnabled(void) { return g_port.unlock; }
 /* the scene or the battle to start in, once (-1: none) */
 extern "C" int Port_StartScene(void) { int scene = g_port.scene; g_port.scene = -1; return scene; }
 extern "C" int Port_StartStage(void) { int stage = g_port.stage; g_port.stage = -1; return stage; }
+extern "C" int Port_StartMinigame(void) { int minigame = g_port.minigame; g_port.minigame = -1; return minigame; }
 extern "C" int Port_NextVar(int* var, int* value)
 {
     if (g_port.varCount <= 0) return 0;
@@ -84,6 +85,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-multi")) g_port.multi = 1;
         else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
         else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
+        else if (!wcscmp(args[i], L"-minigame") && i + 1 < count) g_port.minigame = _wtoi(args[++i]);
         else if (!wcscmp(args[i], L"-var") && i + 1 < count) {
             const wchar_t* text = args[++i];
             const wchar_t* equals = wcschr(text, L'=');

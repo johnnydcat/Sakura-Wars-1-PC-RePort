@@ -263,13 +263,13 @@ void MaigoMakeRequest(int a)
     int b = g_maigoChildren[a];
     char j = 0;
     int v = D_0053F708[n];
-    char* s = g_maigoRequests[n];
+    char* s = (char*)Port_MinigameText(g_maigoRequests[n]);   /* PORT: -english, the pieces' English */
     char c;
     g_maigoText[0] = c = *s;
     while (c != 0) {
         if (g_maigoText[j] == 7) {
             char k = 0;
-            char* t = g_maigoNames[g_maigoChildName[b]];
+            char* t = (char*)Port_MinigameText(g_maigoNames[g_maigoChildName[b]]);
             g_maigoText[j] = c = *t;
             while (c != 0) {
                 k++;
@@ -294,19 +294,19 @@ void MaigoMakeAnswer(int n) {
  int kind=g_maigoChildColour[id];
  char *p,*q;
  if(kind>=0) {
- p=g_maigoColourAnswers[index];
+ p=(char*)Port_MinigameText(g_maigoColourAnswers[index]);   /* PORT: -english, the pieces' English */
  while(g_maigoText[a]=p[b]) {
- if(g_maigoText[a]==7) { char c=0; q=g_maigoColours[kind]; while(g_maigoText[a]=q[c]) { ++c; ++a; } }
+ if(g_maigoText[a]==7) { char c=0; q=(char*)Port_MinigameText(g_maigoColours[kind]); while(g_maigoText[a]=q[c]) { ++c; ++a; } }
  else ++a;
  ++b;
  }
- char c=0; q=g_maigoChildLines[id];
+ char c=0; q=(char*)Port_MinigameText(g_maigoChildLines[id]);
  g_maigoText[a++]=13;
  while(g_maigoText[a]=q[c]) { ++c; ++a; }
  } else {
- p=g_maigoNameAnswers[index];
+ p=(char*)Port_MinigameText(g_maigoNameAnswers[index]);
  while(g_maigoText[a]=p[b]) {
- if(g_maigoText[a]==7) { char c=0; q=g_maigoNames[g_maigoChildName[id]]; while(g_maigoText[a]=q[c]) { ++c; ++a; } }
+ if(g_maigoText[a]==7) { char c=0; q=(char*)Port_MinigameText(g_maigoNames[g_maigoChildName[id]]); while(g_maigoText[a]=q[c]) { ++c; ++a; } }
  else ++a;
  ++b;
  }

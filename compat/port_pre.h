@@ -23,6 +23,7 @@ extern "C" {
 #endif
 int Port_StartScene(void);
 int Port_StartStage(void);
+int Port_StartMinigame(void);   /* -minigame N: the minigame to start in (its place in g_minigames) */
 int Port_NextVar(int* var, int* value);   /* -var N=V: the next one (0: no more) */
 #ifdef __cplusplus
 }
@@ -35,6 +36,10 @@ extern "C" {
 #endif
 int Port_English(void);
 void Port_EnglishTable(const char* name, const void* table);
+const char* Port_MinigameText(const char* text);   /* a minigame's text or a piece of one: its English, or itself */
+void Port_MinigameMark(int english);               /* the text being drawn is English from here (1), or the game's (0) */
+int Port_MinigameLine(int line);                   /* a line's height */
+int Port_MinigameChar(int dc, int x, int y, int c);   /* draws an English character: 1 (12 pixels wide); 0: not English */
 const char* Port_EnglishMessage(const void* table, int id);
 int Port_MessageFont(int font, const char* text);
 const char* Port_EnglishChoice(const char* text);   /* a choice's text: without its sign; then the font for its lines */

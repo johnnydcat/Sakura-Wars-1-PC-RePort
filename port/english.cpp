@@ -223,6 +223,7 @@ struct String {
     int bytes;
     wchar_t* english;
     int length;
+    char* narrow;        /* the English in Windows-1252, for a minigame's text (made when first asked for) */
 };
 static String* s_strings;
 static int s_stringCount;
@@ -290,19 +291,76 @@ static void ReadStrings()
     PortLog("English: ENGLISH\\STRINGS.TXT, %d strings\n", s_stringCount);
 }
 
-/* The English for a text the game draws (count bytes, -1: to its zero), or 0. */
-const wchar_t* PortEnglishString(const char* text, int count, int* length)
+static String* FindString(const char* text, int count)
 {
     if (!g_port.english || !text) return 0;
     if (!s_stringsRead) ReadStrings();
     if (!s_stringCount) return 0;
     String key;
     key.japanese = (char*)text; key.bytes = count < 0 ? lstrlenA(text) : count;
+    return (String*)bsearch(&key, s_strings, s_stringCount, sizeof(String), CompareStrings);
+}
+
+/* The English for a text the game draws (count bytes, -1: to its zero), or 0. */
+const wchar_t* PortEnglishString(const char* text, int count, int* length)
+{
     /* A single character is not looked up: the game draws its messages a character a call, and one of a message
        still in Japanese would be taken for a program string of that one character. */
-    if (key.bytes <= 2) return 0;
-    const String* found = (const String*)bsearch(&key, s_strings, s_stringCount, sizeof(String), CompareStrings);
+    if (text && (count < 0 ? lstrlenA(text) : count) <= 2) return 0;
+    const String* found = FindString(text, count);
     if (!found) return 0;
     if (length) *length = found->length;
     return found->english;
+}
+
+/* The minigames' talk. A minigame draws its text itself, a character a step (MgUpdateText), each in a place of 28
+   pixels, a line 32 below the last: the port's strings never see the whole. So the game asks here for the English
+   of a text before it prints it (MgPrintf's format, and the pieces the lost children minigame builds its lines of),
+   and gets it in Windows-1252 with the sign 1, 1 after its leading \r or \t (a piece without those, a name or a
+   colour, has no sign: it goes into a text that has one). MgUpdateText then tells the sign (English from here on)
+   and a \r (the box is cleared: the game's own text again), and has an English character drawn here: the
+   choices' font, 12 pixels a letter, a line 24 below the last, so that four English lines take what three
+   Japanese ones took. */
+static bool s_minigameEnglish;
+
+extern "C" const char* Port_MinigameText(const char* text)
+{
+    String* found = FindString(text, -1);
+    if (!found) return text;
+    if (!found->narrow) {
+        char* narrow = (char*)malloc(found->length + 3);
+        int lead = 0, at = 0;
+        while (lead < found->length && (found->english[lead] == L'\r' || found->english[lead] == L'\t')) narrow[at++] = (char)found->english[lead++];
+        if (lead) { narrow[at++] = 1; narrow[at++] = 1; }
+        for (int i = lead; i < found->length; ++i) {
+            wchar_t c = found->english[i];
+            char one = '?';
+            if (c == 0x2026) one = (char)0x85;
+            else if (c < 0x80) one = (char)c;
+            else if (WideCharToMultiByte(1252, 0, &c, 1, &one, 1, 0, 0) != 1) one = '?';
+            narrow[at++] = one;
+        }
+        narrow[at] = 0;
+        found->narrow = narrow;
+    }
+    return found->narrow;
+}
+
+extern "C" void Port_MinigameMark(int english) { s_minigameEnglish = english != 0; }
+extern "C" int Port_MinigameLine(int line) { return s_minigameEnglish ? 24 : line; }
+
+/* Draws a character of a minigame's text if the text is English there: 1, and the place is 12 pixels on. */
+extern "C" int Port_MinigameChar(int dc, int x, int y, int c)
+{
+    if (!s_minigameEnglish || !Font(1)) return 0;
+    HDC hdc = (HDC)(INT_PTR)dc;
+    HGDIOBJ old = SelectObject(hdc, Font(1));
+    char one = (char)c;
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, 0xc0c0c0);
+    PortEnglishOut(hdc, x + 1, y + 1, &one, 1, 24, 0);
+    SetTextColor(hdc, 0x0f0f0f);
+    PortEnglishOut(hdc, x, y, &one, 1, 24, 0);
+    SelectObject(hdc, old);
+    return 1;
 }

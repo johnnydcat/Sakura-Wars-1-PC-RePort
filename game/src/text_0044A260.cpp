@@ -1616,7 +1616,8 @@ int MgCloseTextBox(void)
 
 int MgSetTestText(){g_mgText=(unsigned char*)"\202`\202f\202\240\n\227\332\227\236";g_mgTextSpeed=6;return 1;}
 
-int MgPrintf(const char* fmt,...){wvsprintfA(g_mgTextBuffer,fmt,(char*)(&fmt+1));g_mgText=(unsigned char*)g_mgTextBuffer;g_mgTextSpeed=6;return 1;}
+int MgPrintf(const char* fmt,...){Port_MinigameMark(0);wvsprintfA(g_mgTextBuffer,Port_MinigameText(fmt),(char*)(&fmt+1));   /* PORT: -english, the text's English */
+g_mgText=(unsigned char*)g_mgTextBuffer;g_mgTextSpeed=6;return 1;}
 
 int MgSetTextWaitKey(int a0) {
     g_mgTextWaitKey = a0;
@@ -1657,8 +1658,9 @@ unsigned char c=*g_mgText;
 if(c<32) {
 if(!c)return 1;
 if(c==9)g_mgTextSpeed=dc;
-else if(c==10){g_mgTextX=g_mgTextLeft;g_mgTextY+=32;}
-else if(c==13)MgClearText();
+else if(c==10){g_mgTextX=g_mgTextLeft;g_mgTextY+=Port_MinigameLine(32);}   /* PORT: -english, an English line is lower */
+else if(c==13){MgClearText();Port_MinigameMark(0);}
+else if(c==1)Port_MinigameMark(1);   /* PORT: -english, the sign of an English text */
 g_mgTextWait=0;++g_mgText;
 } else {
 dc=MgGetDC(g_mgTextImage);
@@ -1667,6 +1669,7 @@ dc=MgGetDC(g_mgTextImage);
 ((int(__stdcall*)(int,int))SetTextColor)(dc,0x101010);
 ((int(__stdcall*)(int,int))SetBkMode)(dc,1);
 c=*g_mgText;
+if(Port_MinigameChar(dc,g_mgTextX,g_mgTextY,c)){MgReleaseDC(g_mgTextImage,dc);++g_mgText;g_mgTextX+=12;dc=0;g_mgTextWait=g_mgTextSpeed/3;continue;}   /* PORT: -english, an English character */
 if(c<128) {
 if(c>='0'&&c<='9'){buf[0]=0x82;buf[1]=*g_mgText+31;}
 else if(c>='A'&&c<='Z'){buf[0]=0x82;buf[1]=*g_mgText+31;}
