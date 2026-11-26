@@ -102,8 +102,9 @@ Terminal=false
 """
 # of the Python: what an installer has no use for. In its library (site-packages is pip),
 UNUSED = ("site-packages", "ensurepip", "idlelib", "turtledemo", "test", "lib2to3", "pydoc_data")
-# and beside it: C headers, manual pages and terminal descriptions, and two Tcl packages tkinter does not load
-UNUSED_BESIDE = ("include", "share", "lib/pkgconfig", "lib/itcl*", "lib/thread*")
+# and beside it: C headers, manual pages and terminal descriptions, two Tcl packages tkinter does not load, and
+# the Python as a library for other programs (30 MB: the interpreter has it linked into itself)
+UNUSED_BESIDE = ("include", "share", "lib/pkgconfig", "lib/itcl*", "lib/thread*", "lib/libpython3*")
 # run by AppRun once the AppDir is whole: the Python starts, and has tkinter with its own Tcl (no window is
 # opened: where a package is built there may be no display)
 CHECK = """import sys, tkinter
@@ -178,7 +179,10 @@ def main() -> int:
         if path != interpreter:
             path.unlink()
     for path in [library / name for name in UNUSED] + [p for pattern in UNUSED_BESIDE for p in python.glob(pattern)]:
-        shutil.rmtree(path, ignore_errors=True)
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
 
     apprun = appdir / "AppRun"
     apprun.write_text(APPRUN.replace("@TCL@", str(tcl.parent.relative_to(appdir))).replace("@TK@", str(tk.parent.relative_to(appdir)))
@@ -202,6 +206,8 @@ def main() -> int:
             path.chmod(0o755 if path.is_dir() or os.access(path, os.X_OK) else 0o644)
     (work / "check.py").write_text(CHECK, encoding="utf-8")
     common.run([apprun, work / "check.py"], env={**os.environ, "APPDIR": str(appdir)})
+    for path in list(appdir.rglob("__pycache__")):   # (what that run has left)
+        shutil.rmtree(path)
 
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out.resolve() / f"{NAME}-{info['sw1port']}-x86_64.AppImage"
