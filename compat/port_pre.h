@@ -23,7 +23,7 @@ extern "C" {
 #endif
 int Port_StartScene(void);
 int Port_StartStage(void);
-int Port_StartMinigame(void);   /* -minigame N: the minigame to start in (its place in g_minigames) */
+int Port_StartMinigame(void);   /* -minigame N,MODE: the minigame to start in (its place in g_minigames), its mode << 8 */
 int Port_NextVar(int* var, int* value);   /* -var N=V: the next one (0: no more) */
 #ifdef __cplusplus
 }

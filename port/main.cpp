@@ -85,7 +85,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR, int show)
         else if (!wcscmp(args[i], L"-multi")) g_port.multi = 1;
         else if (!wcscmp(args[i], L"-scene") && i + 1 < count) { int n = _wtoi(args[++i]); g_port.scene = (n / 100) << 8 | n % 100; }
         else if (!wcscmp(args[i], L"-stage") && i + 1 < count) g_port.stage = _wtoi(args[++i]);
-        else if (!wcscmp(args[i], L"-minigame") && i + 1 < count) g_port.minigame = _wtoi(args[++i]);
+        else if (!wcscmp(args[i], L"-minigame") && i + 1 < count) {   /* N, or N,MODE (the mode in the bits above 8) */
+            const wchar_t* mode = wcschr(args[++i], L',');
+            g_port.minigame = (_wtoi(args[i]) & 255) | (mode ? _wtoi(mode + 1) << 8 : 0);
+        }
         else if (!wcscmp(args[i], L"-var") && i + 1 < count) {
             const wchar_t* text = args[++i];
             const wchar_t* equals = wcschr(text, L'=');

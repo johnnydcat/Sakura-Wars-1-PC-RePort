@@ -160,7 +160,7 @@ void GeneralManeger(CGameTask* task)
                 state->mode = GM_ADV_INIT;
                 return;
             }
-            if ((r = Port_StartMinigame()) >= 0 && StartMinigameTask(r, 0)) {   /* PORT: -minigame, as the title's card game starts */
+            if ((r = Port_StartMinigame()) >= 0 && StartMinigameTask(r & 255, r >> 8)) {   /* PORT: -minigame N,MODE, as the title's card game starts */
                 state->mode = GM_MINIGAME_WAIT;
                 return;
             }
