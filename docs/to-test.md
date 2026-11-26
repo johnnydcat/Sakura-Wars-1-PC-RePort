@@ -111,9 +111,9 @@ as the original has it unless it can go wrong.
     terminal shows, not even for a moment.
   - **The Licenses window by hand**: pick the entries with the mouse, scroll a long text, make the window small
     and large, close it by its corner, open it while an install runs.
-  - **The window with long folder names.** With the test's long folders the Build page's last line and the last
-    page's "Delete them" button were cut off at the bottom of the window (it does not scroll). With the usual
-    folders (`%LOCALAPPDATA%\SW1Port`) there is more room: look, and at the smallest size the window takes.
+  - **The window with long folder names.** The Build page's last line and the last page's "Delete them" button
+    were cut off with the test's long folders; since 2026-11-26 the window grows to the height its page needs
+    (seen with the same folders, Windows package). Not seen: the same on Linux, and the window made small by hand.
   - **A Linux desktop of its own.** On WSLg the window is drawn with the X server's own plain fonts, as under
     xvfb: every text is there and can be read, none is cut off, but it is not what a desktop with its fonts
     shows. Not seen: the AppImage started from a file manager, its icon, a display scaled to 150% or 200%, and
