@@ -483,7 +483,9 @@ class Script:
                     branches.append((abs(previous), self.command(previous).text(), why or "goes on", self._sets(previous)))
             if goal == target:
                 break
-            entry, why = next((e, w) for e, w in self.calls[goal] if e in holding)
+            # of the subroutines called there, the one the target is in itself, the nearest before it
+            entry, why = min(((e, w) for e, w in self.calls[goal] if e in holding),
+                             key=lambda c: (target not in self.inside(c[0]), c[0] > target, abs(target - c[0])))
             site = self.command(goal).next
             others = [e for e, _ in self.calls[goal] if e != entry]
             if any(e in ending or (e in returning and ends(site, stack)) for e in others):
