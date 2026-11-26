@@ -25,11 +25,11 @@ once it has been played and looked right.
 - The settings (`SAVE\port.ini`, the option menu's page; 2026-11-25). Seen by a test's keys and pictures: the box
   and the page at the title, in a scene and in a battle, in both languages, by keys and by clicks; a change written and read back; the
   window's size, full screen and integer scaling, by the sizes the port logs (the stretched picture was
-  taken out on 2026-11-26: the game is always shown 4:3). Not tried, for they need a
-  hand, an ear or the active window: the volume by ear (the log shows every buffer given the new one) and in a
-  movie; the window coming back where it was dragged to (a place written in the file is taken); Alt+Enter being
-  remembered; "in background: run" with another program in front; the pad switched off and the dead zone with a
-  real pad; all of it in the clang build and under Wine.
+  taken out on 2026-11-26: the game is always shown 4:3). By hand on 2026-11-26 (Windows 11, the Visual Studio
+  build): the volume by ear, the window coming back where it was dragged to, Alt+Enter remembered, and "in
+  background" both ways (with "run" the sound stopped while the game went on: every sound buffer is now made to
+  play in the background and the port silences them itself for "pause"; then right). Not tried: the volume in a
+  movie; the pad switched off and the dead zone with a real pad; all of it in the clang build and under Wine.
 - A battle started from the debug menu or `-stage` stops at its end with the game's FILE OPEN ERROR for
   `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Not a fault: it stays.
 
