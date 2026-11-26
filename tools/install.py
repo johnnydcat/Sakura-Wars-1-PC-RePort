@@ -474,10 +474,11 @@ def main() -> int:
         if missing:
             raise InstallError(f"{len(missing)} of the game's files are missing from {source}: "
                                + ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else ""))
-        writable(dest)
-        if args.build:   # (last of all that can stop it: it takes minutes)
-            sdk = args.sdk.resolve() if args.sdk else None
+        sdk = args.sdk.resolve() if args.sdk else None
+        if args.build:
             portbuild.check(args.accept_ms_license, sdk)
+        writable(dest)
+        if args.build:   # (after all else that can stop it: it takes minutes)
             args.port = portbuild.build(program, ui, args.accept_ms_license, sdk)
         if kind == "dvd":
             copy_dvd(source, dest, args.force, ui)
