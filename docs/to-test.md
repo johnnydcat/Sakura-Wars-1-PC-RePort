@@ -15,8 +15,9 @@ once it has been played and looked right.
 - The eleven functions whose results are now zero-extended as in the original (`config/narrow.json`, commit
   ebd45f2): the enemy's AI (`AiFindCharacter`, `AiFindNearest`, `AiPickMoveCell`, `AiPickCellNearPlayers`), the
   battle's command menu (`SlgCommandMenuMode`, `SlgCommandAt`, `SlgMenuItemAtPointer`), `SlgFindNearestReachActor`,
-  `SlgFindPlacementOfType`, `KoumaGenFindUnit`, and the map's stairs (`MapPushStairsTeito`). Watch the enemies'
-  moves on their turn, the battle menus under the mouse, and walking the theatre's stairs.
+  `SlgFindPlacementOfType`, `KoumaGenFindUnit`, and the map's stairs (`MapPushStairsTeito`). By hand on
+  2026-11-26 and right: the enemies' moves on their turn, the battle menus under the mouse, and walking the
+  theatre's stairs.
 - Sound: listened to by hand on 2026-11-24 and right.
 - The optimised build (`--opt o2`, the default since 2026-11-24). Played by hand that day and right: minigames,
   scenes, the choices with a timer, movies, battle 4's start, and the first battle from a save to the scene after it.
@@ -59,8 +60,12 @@ as the original has it unless it can go wrong.
 
 ## Still to try by hand
 
-- Kohran's special attack with a target in reach (see "To watch" above): does her first robot, after it turns to
-  the target, show somewhere odd for a moment?
+- Kohran's special attack with a target in reach (see "To watch" above): played by hand on 2026-11-26, nothing
+  odd seen. The specials of the second mechs (unit types 8 to 14, from battle 12 on) were not played by hand.
+  The debug menu's special attack test (page 5, third row) plays one by its unit type, but only in a battle,
+  and there it puts its own map in place of the battle's (`StartBattleAction`, the first time): in battle 20,
+  types 1, 2, 5, 8, 12 and 13 then stopped the game, at a different place each run for type 5, reading the
+  battle's state that was taken away; the others played. That is the game's own test, not the play.
 - The installer's windows, clicked through by hand on 2026-11-26 (the Windows package, started by a double click,
   Windows 11): the Licenses window, Browse, Back and forth, Cancel and its question, Microsoft's files from a
   folder, the install with its build (no console window showed), the last page whole, Open the folder and Play.
