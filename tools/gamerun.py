@@ -2,7 +2,8 @@
 """Run the built game under a debugger: says where it crashed, takes pictures of its window, presses keys.
 
     python tools/gamerun.py [--dir FOLDER] [--seconds N] [--shot SECONDS:FILE.png ...] [--key SECONDS:NAME ...]
-                            [--click SECONDS:X,Y ...] [--pad SECONDS:BUTTON[:HOLD] ...] [--wiggle FROM:TO ...]
+                            [--click SECONDS:X,Y ...] [--move SECONDS:X,Y ...] [--pad SECONDS:BUTTON[:HOLD] ...]
+                            [--wiggle FROM:TO ...]
                             [--exe build/bin/ADVcore.exe] [--map build/ADVcore.map]
                             [--quiet] [-- the game's own arguments ...]
 
@@ -11,6 +12,7 @@ exception and the call stack, each address named from the linker's map (the game
 The game's debug output (OutputDebugString) is printed as it comes, unless --quiet. --shot saves a picture of the
 game's screen (the port writes it: 640x480, exact) that many seconds after the start; --key presses a key then (enter, esc, space, up, down, left, right,
 tab, f1...f12, a letter or a digit), --click clicks the left button at a point of the game's 640x480 screen,
+--move puts the cursor there without a click,
 --pad presses a game pad's button (a b x y lb rb lt rt start back up down left right) for HOLD seconds (0.12),
 --wiggle moves the cursor in a circle, a hundred times a second, between two times.
 The keys and clicks go to the game alone, as messages
@@ -209,6 +211,7 @@ def main() -> int:
     parser.add_argument("--shot", action="append", default=[])
     parser.add_argument("--key", action="append", default=[])
     parser.add_argument("--click", action="append", default=[])
+    parser.add_argument("--move", action="append", default=[])
     parser.add_argument("--pad", action="append", default=[])
     parser.add_argument("--wiggle", action="append", default=[])
     parser.add_argument("--peek", action="append", default=[], help="SECONDS:NAME[+OFFSET] prints 4 bytes of the game's global")
@@ -245,6 +248,10 @@ def main() -> int:
         t, _, at = item.partition(":")
         x, y = at.split(",")
         events += [(float(t), "move", (int(x), int(y))), (float(t) + 0.15, "down", 0), (float(t) + 0.3, "up", 0)]
+    for item in args.move:
+        t, _, at = item.partition(":")
+        x, y = at.split(",")
+        events.append((float(t), "move", (int(x), int(y))))
     for item in args.stack:
         events.append((float(item), "stack", None))
     for item in args.peek:
