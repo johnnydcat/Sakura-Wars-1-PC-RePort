@@ -355,12 +355,33 @@ def sync_source(dest: Path) -> None:
                     path.unlink()
 
 
+def check(accepted: bool = False, sdk: Path | None = None) -> None:
+    """Stops (a BuildError) if a build can't begin: no compiler, sdk not a folder with Microsoft's headers and
+    libraries, or none at all and Microsoft's licence not accepted. It is quick, and build() does it first: a
+    caller that has other things to check does this with them, before the minutes a build takes."""
+    able, why = can_build()
+    if not able:
+        raise BuildError(f"there is no compiler here: {why} (LLVM's clang, lld and llvm, and ninja)")
+    if sdk is not None:
+        if sdk_lacks(sdk):
+            raise BuildError(f"{sdk} doesn't have Microsoft's headers and libraries as xwin lays them out: no "
+                             + ", ".join(sdk_lacks(sdk)[:4]))
+    elif sdk_lacks(sdk_default()):
+        if not accepted:
+            raise BuildError(f"Microsoft's headers and libraries are downloaded only once you have accepted Microsoft's "
+                             f"licence for them: {LICENCE_URL}")
+        if not has_xwin():
+            raise BuildError("xwin isn't installed (https://github.com/Jake-Shadle/xwin): it downloads Microsoft's "
+                             "headers and libraries. Or name a folder that has them")
+
+
 def build(original: bytes, ui, accepted: bool = False, sdk: Path | None = None) -> Path:
     """Builds the port's program from the source in ROOT and the player's original program (its bytes); the
     program built. sdk: a folder with Microsoft's headers and libraries; without one they are the work folder's,
     downloaded first if they aren't there (accepted: the player has accepted Microsoft's licence)."""
     if hashlib.sha256(original).hexdigest() != ORIGINAL_SHA256:
         raise BuildError("the port is built from the unprotected ADVcore.exe, and this is not it")
+    check(accepted, sdk)   # (said before anything is unpacked)
     work = work_dir()
     try:
         work.mkdir(parents=True, exist_ok=True)
@@ -369,17 +390,9 @@ def build(original: bytes, ui, accepted: bool = False, sdk: Path | None = None) 
         raise BuildError(f"the work folder {work} can't be written: {e.strerror}") from None
     with log:
         log.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {package() or 'a checkout'}\n")
-        if sdk is None and sdk_lacks(sdk_default()) and not accepted:   # (said before anything is unpacked)
-            fetch_sdk(None, ui, log, False)
         tools, xwin = toolchain(ui)
-        if sdk is not None:
-            if sdk_lacks(sdk):
-                raise BuildError(f"{sdk} doesn't have Microsoft's headers and libraries as xwin lays them out: no "
-                                 + ", ".join(sdk_lacks(sdk)[:4]))
-        elif not sdk_lacks(sdk_default()):
-            sdk = sdk_default()
-        else:
-            sdk = fetch_sdk(xwin, ui, log, accepted)
+        if sdk is None:
+            sdk = sdk_default() if not sdk_lacks(sdk_default()) else fetch_sdk(xwin, ui, log, accepted)
         room(BUILD_ROOM)
         ui.phase("Building the port's program")
         src = work / "src"

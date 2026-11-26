@@ -1,12 +1,20 @@
-# Builds the installer's two packages and, on a tag, publishes them as a release.
+# Builds the installer's two packages and, on a release's tag, publishes them as a release.
 #
-#   a tag (v0.1 ...)        package both, upload them to the project's package registry, make the release with
-#                           links to them
+#   a release's tag         package both, upload them to the project's package registry, make the release with
+#                           links to them. A release's tag looks like a version (v0.1, v1.2.3, v1.0-rc1) AND is a
+#                           protected tag: protect the pattern v* in the project's Settings > Repository >
+#                           Protected tags, and allow only maintainers to create such tags. Any other tag does
+#                           nothing here, so that not everyone who can push a tag can publish a release.
 #   "Run pipeline" (web)    package both and keep them as the jobs' artifacts, to try the packaging
 #
 # The packages hold this repository's files and a compiler, and nothing of the game's: see packaging/.
 # The Windows job needs a Windows runner (GitLab.com's hosted one is asked for by its tag; a project runner of
-# your own on Windows with Python 3.10+ and git does as well: change `tags`).
+# your own on Windows with git does as well: change `tags`).
+#
+# What the jobs run with is named by version, not by a tag that moves: the images by their digest as well, the
+# Windows job's Python by packaging/ci_python.ps1 (python.org's installer, its SHA-256 checked), PyInstaller by
+# packaging/requirements-windows.txt (hashes), and what a package is made of by the SHA-256 in packaging/*.py.
+# To move to a newer one, change the version and its digest together.
 
 stages:
   - package
@@ -16,11 +24,20 @@ variables:
   REGISTRY: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/sw1port-setup/${CI_COMMIT_TAG}"
   WINDOWS_PACKAGE: "sw1port-setup-${CI_COMMIT_TAG}-windows-x64.exe"
   LINUX_PACKAGE: "sw1port-setup-${CI_COMMIT_TAG}-x86_64.AppImage"
+  # Debian 12 with Python 3.12, git, curl and file (Docker's official image)
+  PYTHON_IMAGE: "python:3.12.16-bookworm@sha256:5f0cc9bc924d72614831d2b1575de5d7c4114609a0d42ca60dfc2f0abca10dd6"
+  # GitLab's own CLI (glab), which the `release` keyword makes the release with (release-cli, used before, is
+  # deprecated: https://docs.gitlab.com/user/project/releases/)
+  GLAB_IMAGE: "registry.gitlab.com/gitlab-org/cli:v1.131.0@sha256:fc499cf163a192f07b46f8ac1d40fbda6a0abea592a9a3d5cdcd2210317a1799"
+
+# a release's tag: a version, and protected
+.if-release: &if-release
+  if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$/ && $CI_COMMIT_REF_PROTECTED == "true"
 
 .package:
   stage: package
   rules:
-    - if: $CI_COMMIT_TAG
+    - *if-release
     - if: $CI_PIPELINE_SOURCE == "web"
   cache:
     key: "downloads-${CI_JOB_NAME}"
@@ -33,9 +50,10 @@ variables:
 
 appimage:
   extends: .package
-  image: python:3.12-bookworm
+  image: $PYTHON_IMAGE
   script:
-    - apt-get update && apt-get install -y --no-install-recommends git file
+    # (the image has git and file; if one ever lacks them, Debian's are taken)
+    - 'command -v git > /dev/null && command -v file > /dev/null || { apt-get update && apt-get install -y --no-install-recommends git file; }'
     - python3 packaging/build_appimage.py
     - ls -l build/package/out
 
@@ -44,18 +62,16 @@ windows:
   tags:
     - saas-windows-medium-amd64
   script:
-    - if (-not (Get-Command python -ErrorAction SilentlyContinue)) { choco install python312 -y --no-progress; Import-Module "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"; refreshenv }
-    - python --version
-    - python packaging/build_windows.py
+    - $python = & packaging/ci_python.ps1
+    - '& $python --version'
+    - '& $python packaging/build_windows.py'
     - Get-ChildItem build/package/out
 
 upload:
   stage: release
-  image:
-    name: curlimages/curl:latest
-    entrypoint: [""]
+  image: $PYTHON_IMAGE
   rules:
-    - if: $CI_COMMIT_TAG
+    - *if-release
   needs:
     - job: appimage
       artifacts: true
@@ -67,9 +83,9 @@ upload:
 
 release:
   stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  image: $GLAB_IMAGE
   rules:
-    - if: $CI_COMMIT_TAG
+    - *if-release
   needs:
     - job: upload
   script:
