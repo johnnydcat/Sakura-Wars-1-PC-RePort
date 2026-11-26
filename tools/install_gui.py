@@ -140,6 +140,16 @@ class App(tk.Tk):
         self.cancel_button.configure(state="normal")
         (self.page_checks, self.page_source, self.page_files, self.page_program, self.page_build,
          self.page_requirements, self.page_install)[page]()
+        self.fit()
+
+    def fit(self) -> None:
+        """Makes the window as high as its page needs, if it is not: a long folder name makes a page's texts
+        longer than the window was measured for, and its last lines would be cut off. Never higher than the
+        screen, and never smaller than it is."""
+        self.update_idletasks()
+        need = min(self.winfo_reqheight(), self.winfo_screenheight() - 80)
+        if need > self.winfo_height():
+            self.geometry(f"{self.winfo_width()}x{need}")
 
     def heading(self, title: str, text: str = "") -> None:
         ttk.Label(self.body, text=title, style="Title.TLabel").pack(anchor="w", pady=(0, 10))
@@ -587,6 +597,7 @@ class App(tk.Tk):
                 note = "" if not folder else "It has them." if ready else "It has no " + ", ".join(lacks[:3]) + "."
             if self.sdk_result.winfo_exists():
                 self.sdk_result.configure(text=note, style="Good.TLabel" if ready else "Bad.TLabel")
+                self.fit()
         self.next_button.configure(state="normal" if ready else "disabled")
 
     # ---- 6: what the port needs of Windows
@@ -729,6 +740,7 @@ class App(tk.Tk):
                     note.configure(text=f"Deleted {work}." if not work.exists() else f"Not all of {work} could be deleted.")
                 remove = ttk.Button(self.after_install, text="Delete them", command=delete)
                 remove.pack(anchor="w")
+            self.fit()
 
         self.phase_text = ""
         self.work(job, done, on_say=say, on_progress=progress, on_phase=phase)
