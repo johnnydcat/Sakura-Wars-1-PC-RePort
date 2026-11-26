@@ -396,7 +396,7 @@ the source there and runs `tools/configure.py --toolchain clang` and ninja.
 registry and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
 artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag).
 
-A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`) **and is a protected tag**.
+A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`, `v0.9-test-1`) **and is a protected tag**.
 A protected tag is a setting of the project on GitLab, not something in the repository: it names a pattern and
 says who may create tags that match it. It matters because a release's tag publishes: without the setting,
 everyone who can push to the repository could push a tag and so put out a release under the project's name; with

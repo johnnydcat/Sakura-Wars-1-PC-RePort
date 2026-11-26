@@ -120,13 +120,10 @@ as the original has it unless it can go wrong.
     xvfb: every text is there and can be read, none is cut off, but it is not what a desktop with its fonts
     shows. Not seen: the AppImage started from a file manager, its icon, a display scaled to 150% or 200%, and
     the Open the folder and Play buttons there.
-  - **The pipeline on GitLab.** It has never run. First protect the `v*` tags (README, Packaging), then start
-    it by hand ("Run pipeline": it only builds), then push a tag. What could be checked without GitLab was: the
-    file parses, every job has a script and a stage and its `needs` are jobs, the tag's expression takes
-    `v0.1`, `v1.2.3` and `v1.0-rc1` and leaves `v1`, `0.1` and `version-9.1`, both images are in their
-    registries under the digests named, and the `release` job and the Windows runner's tag are as GitLab's
-    documentation has them. Not checked by anything: the jobs on the runners themselves (GitLab calls its
-    Windows ones a beta), the upload to the package registry and the links of the release.
+  - **The pipeline on GitLab.** Run by hand on 2026-11-26: "Run pipeline" built both packages, and both installed
+    the game (Windows, Linux). The test tag `v0.9-test-1` started nothing: the pattern of a release's tag took one
+    `-` and no more; it now takes more (`v0.9-test-1`, still not `v1`, `0.1` or `version-9.1`). Not seen yet: a
+    release made by a tag (the upload to the package registry and the release's links).
   - **`packaging/ci_python.ps1` on the Windows runner.** Here only its download and check ran (`-VerifyOnly`:
     the installer arrived, 27 MB, with the SHA-256 written in the script, and a wrong file was refused); the
     installing was not run, so as not to install a Python on this computer. With it goes the Windows package
