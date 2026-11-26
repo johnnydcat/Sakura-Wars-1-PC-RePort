@@ -10,7 +10,12 @@
    own volume fades read back what they set), and what the real buffer is given is that with the port's volume
    taken off it. The stand-ins are in a list, so a change of the setting is heard at once. With -mute, or the
    setting at 0, every buffer is kept at no volume: the game plays, streams and times its sounds as ever, and
-   nothing is heard (the tests run so). */
+   nothing is heard (the tests run so).
+
+   Another program in front: DirectSound silences a buffer while its window isn't the active one, unless the
+   buffer was made with DSBCAPS_GLOBALFOCUS. The game's aren't, so with "in background: run" the game went on and
+   its sound didn't. Every buffer is now made so, and the port silences them itself when the game is not the
+   active program and is to stop then (the setting's "pause", as the original). */
 #include <windows.h>
 #include <mmsystem.h>
 #include <dsound.h>
@@ -20,6 +25,8 @@
 int PortVolume() { return g_port.mute ? 0 : min(max(g_port.volume, 0), 100); }
 
 namespace {
+
+bool s_away;                  /* another program is the active one, and the game stops meanwhile: no sound */
 
 struct Buffer;
 Buffer* s_buffers;            /* every stand-in there is */
@@ -33,7 +40,7 @@ void Leave() { LeaveCriticalSection(&s_lock); }
 LONG Heard(LONG volume)
 {
     int percent = PortVolume();
-    if (percent <= 0) return DSBVOLUME_MIN;
+    if (percent <= 0 || s_away) return DSBVOLUME_MIN;
     if (percent < 100) volume += (LONG)(2000.0 * log10(percent / 100.0));
     return max(volume, (LONG)DSBVOLUME_MIN);
 }
@@ -124,7 +131,7 @@ struct Sound final : IDirectSound {
     STDMETHODIMP CreateSoundBuffer(LPCDSBUFFERDESC desc, LPDIRECTSOUNDBUFFER* out, LPUNKNOWN outer) override
     {
         DSBUFFERDESC with = *desc;
-        with.dwFlags |= DSBCAPS_CTRLVOLUME;
+        with.dwFlags |= DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS;   /* (heard in the background too: s_away) */
         IDirectSoundBuffer* buffer = 0;
         HRESULT result = real->CreateSoundBuffer(&with, &buffer, outer);
         if (result != DS_OK) { *out = 0; return result; }
@@ -174,6 +181,15 @@ extern "C" HRESULT WINAPI DirectSoundCreate(LPCGUID device, LPDIRECTSOUND* out, 
 }
 
 /* the volume setting has changed: every buffer gets its volume again */
+/* The game's window has become the active one, or another program has: whether its sound is heard meanwhile. */
+void PortSoundFocus(bool active)
+{
+    bool away = !active && !(g_port.keepRunning || g_port.background);
+    if (away == s_away) return;
+    s_away = away;
+    PortVolumeChanged();
+}
+
 void PortVolumeChanged()
 {
     int count = 0;
