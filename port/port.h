@@ -88,7 +88,7 @@ DWORD PortEnglishExtent(const char* text, int count, int line);
 void PortEnglishOut(HDC dc, int x, int y, const char* text, int count, int line, int rise);
 const wchar_t* PortEnglishString(const char* text, int count, int* length);   /* the English for one of the program's strings, or 0 */
 /* the English patch (port/english_assets.cpp) */
-bool PortEnglishPath(const char* path, char* out, int size);   /* the ENGLISH folder's file for a file of the game's, if there is one */
+bool PortEnglishPath(const char* path, char* out, int size);   /* the ENGLISH folder's file that stands in for a file the game is about to read, if there is one */
 struct PortSubtitles;
 PortSubtitles* PortSubtitlesOpen(const char* moviePath);        /* ENGLISH\MOVIE\<name>.srt; 0: none */
 void PortSubtitlesClose(PortSubtitles* subtitles);

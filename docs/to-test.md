@@ -92,3 +92,12 @@ as the original has it unless it can go wrong.
   `packaging/ci_python.ps1` (Python 3.12.10 for the Windows job) was not run, only read by PowerShell's parser.
   The Windows package was built and used on Windows 11 with Python 3.10 and without Windows' C runtime in it;
   it has not been started on a newly installed Windows 10 or 11, nor built with Python 3.12.
+- English stand-ins for sounds and for files named by a full path (`port/english_assets.cpp`, 2026-11-26). Seen
+  by the log and by a test program of the file functions alone: a voice's stand-in (a copy of another voice, and
+  a PCM tone) is the file opened by both `CreateFile` and `mmioOpen` and plays without an error; one of a wrong
+  format is left out and the game's own plays; with Japanese nothing is replaced; full paths, `D:\` paths and
+  short names give the same stand-in; nothing of `SAVE` is replaced. Not done: hearing a replaced voice, sound
+  effect and music in the game (that it is the new sound, from its start, at the right speed, without a click
+  at its end); music with a `loop` mark of one's own; an 8-bit stand-in (expected: a click, see
+  `docs/english-assets.md`); a replaced ending song against the ending's pictures; a replaced `.BMP` and a
+  replaced movie on the screen; a file that is really only on the disc, with its stand-in on the hard disk.

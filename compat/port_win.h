@@ -4,6 +4,8 @@
 #ifndef PORT_WIN_H
 #define PORT_WIN_H
 
+#include <mmsystem.h>   /* (HMMIO, for a file that leaves it out of <windows.h>) */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -37,8 +39,11 @@ int WINAPI Port_lstrcmpA(LPCSTR, LPCSTR);
 int WINAPI Port_lstrcmpiA(LPCSTR, LPCSTR);
 
 
-/* files: with -english, a file of the game folder's ENGLISH folder stands in for the game's own (port/english_assets.cpp) */
+/* files: with -english, a file of the game folder's ENGLISH folder stands in for the game's own (port/english_assets.cpp):
+   the data files, the sounds' data, and a .BMP picture */
 HANDLE WINAPI Port_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+HMMIO WINAPI Port_mmioOpenA(LPSTR, LPMMIOINFO, DWORD);
+HANDLE WINAPI Port_LoadImageA(HINSTANCE, LPCSTR, UINT, int, int, UINT);
 
 #ifdef __cplusplus
 }
@@ -81,6 +86,12 @@ HANDLE WINAPI Port_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWOR
 #define lstrcmpiA Port_lstrcmpiA
 #undef CreateFileA
 #define CreateFileA Port_CreateFileA
+#undef mmioOpen
+#define mmioOpen Port_mmioOpenA
+#define mmioOpenA Port_mmioOpenA
+#undef LoadImage
+#define LoadImage Port_LoadImageA
+#define LoadImageA Port_LoadImageA
 /* the generic names the game's code also uses */
 #undef CreateFile
 #define CreateFile Port_CreateFileA
