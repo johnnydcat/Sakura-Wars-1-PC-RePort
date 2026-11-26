@@ -14,10 +14,10 @@ It writes FOLDER (by default GAME\\ENGLISH), which the port reads when started w
     ENGLISH\\MACRO\\SSSSTBL.BIN            a scene's messages (docs/english.md has the format)
     ENGLISH\\SAKURA2\\MACRO\\MnnMES.BIN     a battle's or a minigame's
     ENGLISH\\STRINGS.TXT                  the program's own strings (menus, save screens, the minigames' talk):
-                                         a list to fill in. The Saturn translation has text for the cooking
-                                         minigame's talk only, which is taken from it. What is filled in is
-                                         kept when this is run again; --strings FILE takes English from another
-                                         such file.
+                                         a list to fill in. The minigames' talk is in the Saturn translation
+                                         and is taken from it (tools/english_minigames.py). What else is
+                                         filled in is kept when this is run again; --strings FILE takes
+                                         English from another such file, also for the minigames' talk.
 
 --extra FILE gives translations of your own, for the lines the translation doesn't have or to replace its (UTF-8):
 
@@ -53,6 +53,7 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from english_lib import (find_discs, parse_pc_table, parse_saturn_en_table, parse_saturn_jp_table)
+from english_minigames import minigame_strings
 
 SKIPPED_SCENES = ("0107", "1008", "1009")   # on the PC only, and not part of the game (debug leftovers)
 NEW_LINE = 0x0A0D                           # the Saturn's glyph number for a new line
@@ -420,7 +421,7 @@ def build_scenes(args, jp, en, stats, report, left):
             write_table(os.path.join(args.out, "SAKURA2", "MACRO", "%sMES.BIN" % scene.name), texts)
         else:
             write_table(os.path.join(args.out, "MACRO", "%sTBL.BIN" % scene.name), texts)
-    return scenes, wide
+    return scenes, wide, glyphs
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -490,61 +491,6 @@ def program_strings(source):
     return out
 
 
-# The cooking minigame's talk is the one piece of the program's text the Saturn translation has as text: its
-# program SAKURA3/MINICOOK.BIN holds the English lines one after another, each ended by zeros, where the Japanese
-# program has glyph numbers. The PC program's lines (COOK_SOURCE, in their order) are the same lines; six of them
-# stand in another order on the Saturn. COOK_ORDER: for the Saturn's line n, the PC's line.
-COOK_FILE = "SAKURA3/MINICOOK.BIN"
-COOK_SOURCE = "text_00459600.cpp"
-COOK_ORDER = list(range(13)) + [15, 18, 16, 14, 17, 19, 13] + list(range(20, 41))
-
-
-def saturn_cook_lines(en):
-    """The translation's lines of the cooking minigame, in the Saturn's order (Windows-1252 text), or None."""
-    import re
-    if not en.has(COOK_FILE):
-        return None
-    data = en.read(COOK_FILE)
-    line = rb"[\x20-\x7e\n]{4,}\x00+"
-    words = re.compile(rb"[a-z]{3,} [a-z]{2,}")   # (a line of talk has words: the program's pictures have such runs of bytes too)
-
-    def talk(block):
-        return [part for part in block.group().split(b"\0") if words.search(part)]
-    best = max(re.finditer(rb"(?:" + line + rb"){20,}", data), key=lambda m: len(talk(m)), default=None)
-    if best is None:
-        return None
-    return [part.decode("cp1252") for part in best.group().split(b"\0") if re.search(rb"[a-z]", part)]
-
-
-def cook_strings(en, strings):
-    """{the PC's Japanese string: the translation's English} for the cooking minigame's talk. The PC string's
-    leading \\r and \\t are kept, the Saturn's `@` is an ellipsis, and where the PC has a place for a number (\\7, %d)
-    the English gets it where the Saturn program writes the number: after a colon, or at the start."""
-    lines = saturn_cook_lines(en)
-    pc = [text for file, text in strings if file == COOK_SOURCE]
-    if lines is None or len(lines) != len(COOK_ORDER) or len(pc) != len(COOK_ORDER):
-        log("The cooking minigame's talk: not taken from the translation (%s lines there, %d in the PC program; %d expected)"
-            % ("no" if lines is None else len(lines), len(pc), len(COOK_ORDER)))
-        return {}
-    out = {}
-    for line, at in zip(lines, COOK_ORDER):
-        japanese = pc[at]
-        english = "\n".join(part.rstrip() for part in line.replace("@", "\u2026").split("\n")).rstrip("\n")
-        slots = japanese.count("\x07")
-        if slots:
-            if english.count(": ") + english.count(":\n") + english.endswith(":") != slots:
-                continue
-            english = english.replace(": ", ": \x07").replace(":\n", ": \x07\n")
-            if english.endswith(":"):
-                english += " \x07"
-            english = english.replace("\x07,", "\x07,").replace("\x07 ,", "\x07,")
-        if "%d" in japanese:
-            english = "%d" + (english if english.startswith(" ") else " " + english)
-        lead = japanese[:len(japanese) - len(japanese.lstrip("\r\t"))]
-        out[japanese] = lead + english
-    return out
-
-
 def strings_escape(text):
     return text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
 
@@ -580,18 +526,19 @@ def read_strings(path):
     return out
 
 
-def build_strings(args, en=None):
+def build_strings(args, jp, en, glyphs):
     """ENGLISH\\STRINGS.TXT: every Japanese string of the program with its English, where one is known (from the
     file as it is, and from --strings files); the others with an empty English, to be filled in."""
     source = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "src")
     path = os.path.join(args.out, "STRINGS.TXT")
+    strings = program_strings(source)
+    # the file as it is; over it the minigames' talk from the translation; over that the --strings files
     known = read_strings(path)
+    pictures = {key: value for key, value in glyphs.items() if isinstance(key, bytes)}
+    taken = minigame_strings(jp, en, strings, pictures, normal, similarity, UNKNOWN, log)
+    known.update(taken)
     for extra in args.strings or []:
         known.update(read_strings(extra))
-    strings = program_strings(source)
-    taken = cook_strings(en, strings) if en is not None else {}
-    for text, english in taken.items():   # (what is filled in already stays)
-        known.setdefault(text, english)
     os.makedirs(args.out, exist_ok=True)
     done = 0
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -612,7 +559,7 @@ def build_strings(args, en=None):
             f.write("\n# not strings of the program's source (kept: the port takes any text drawn)\n")
             for text, english in known.items():
                 f.write("[%s]\n=[%s]\n" % (strings_escape(text), strings_escape(english)))
-    log("Program strings: %d, in English: %d, %d of them the translation's cooking minigame lines (%s)"
+    log("Program strings: %d, in English: %d, %d of them the translation's lines of the minigames' talk (%s)"
         % (len(strings), done, len(taken), path))
 
 
@@ -647,7 +594,7 @@ def main():
     left = []
     report = open(args.report, "w", encoding="utf-8") if args.report else None
 
-    scenes, wide = build_scenes(args, jp, en, stats, report, left)
+    scenes, wide, glyphs = build_scenes(args, jp, en, stats, report, left)
 
     if report:
         report.close()
@@ -680,7 +627,7 @@ def main():
             f.write("\n")
             for scene, id, how, from_scene, from_id in left:
                 f.write("%s %d %s%s\n" % (scene, id, how, " %s %d" % (from_scene, from_id) if from_scene else ""))
-    build_strings(args, en)
+    build_strings(args, jp, en, glyphs)
     log("written to %s" % args.out)
 
 

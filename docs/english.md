@@ -117,13 +117,27 @@ The PC program has 610 Japanese strings in its source, 514 outside the debug men
 
 The three minigames' talk is in the program and not in a message table.
 
-**The cooking minigame's talk is taken from the translation.** Its Saturn program, `SAKURA3/MINICOOK.BIN`, holds
-the 41 English lines as plain text, one after another, where the Japanese program has glyph numbers; they are
-the PC's 41 lines, six of them in another order (`COOK_ORDER` in `tools/english.py`). The tool finds them, gives
-each the PC line's leading `\r` or `\t` and its places for numbers, and writes them into `STRINGS.TXT` where
-nothing is filled in yet. The other two minigames' Saturn programs (`MINIMAIG.BIN`, `MINIHANA.BIN`) have their
-English as glyph numbers into a font of their own, two letters a glyph, which is not read yet; and the card
-game's talk on the PC is not the Saturn's (the PC explains its own buttons).
+**The minigames' talk is taken from the translation** (`tools/english_minigames.py`): all 197 strings. On the
+Saturn each minigame's talk is in its own program file, as glyph numbers into a font that is in the same file,
+packed; the translation keeps that with a font of its own, two letters a glyph (the cooking minigame's texts
+are plain text instead):
+
+| Minigame | Saturn file | Texts there | PC strings they are |
+|---|---|---|---|
+| the cooking | `SAKURA3/MINICOOK.BIN` | 41 | 41 of 41 |
+| the lost children | `SAKURA3/MINIMAIG.BIN` | 88 | 87 of 87 |
+| the card game | `SAKURA3/HANAMAIN.BIN` | 70 | 69 of 69 |
+
+How a text is read: the font is unpacked with the program's own routine (read from its code: flag bits, a
+byte as it is, or a copy from up to 256 or 8,192 bytes back); a Japanese glyph is the character its picture
+has in the scenes' fonts; a translated glyph is cut in two and each half is the letter of its shape (129 shapes
+named, by the SHA-1 of their pixels: the tool holds the letters of the font, no text). The translation's texts
+stand in the Japanese ones' order, and a Japanese text is the PC's string of the same characters, so each PC
+string gets its English. The glyph that stands for a child's name or a colour becomes the PC's place for it;
+the cooking's numbers go after their colons. The story's card game (`MINIHANA.BIN`, 20 short texts) is another
+program: the PC draws those as pictures.
+
+What comes from the translation goes over what `STRINGS.TXT` has; a `--strings` file goes over both.
 
 A minigame draws its text itself, a character a step, so the port's strings never see a whole line. The game
 asks the port for the English of a line before it prints it (and of the pieces the lost children minigame builds
@@ -138,8 +152,8 @@ text: `SAKURA` 1 new string, `SLG.BIN` and `0SLG.BIN` none, each `WKLnn.BIN` 6 o
 tiles, redrawn. Only two minigames have English strings in their programs (`MINICOOK.BIN` 98, `HANAMAIN.BIN` 49),
 in a text encoding of their own on the Japanese side that was not worked out.
 
-So the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 499 strings, with the cooking minigame's
-English and for the others an empty English to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
+So the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 499 strings, with the minigames' English and
+for the other 302 an empty English to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
 the tool runs again, and `--strings FILE` takes English from another file of the format:
 
 ```
