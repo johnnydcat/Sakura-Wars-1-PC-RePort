@@ -1,0 +1,91 @@
+# Builds the installer's two packages and, on a tag, publishes them as a release.
+#
+#   a tag (v0.1 ...)        package both, upload them to the project's package registry, make the release with
+#                           links to them
+#   "Run pipeline" (web)    package both and keep them as the jobs' artifacts, to try the packaging
+#
+# The packages hold this repository's files and a compiler, and nothing of the game's: see packaging/.
+# The Windows job needs a Windows runner (GitLab.com's hosted one is asked for by its tag; a project runner of
+# your own on Windows with Python 3.10+ and git does as well: change `tags`).
+
+stages:
+  - package
+  - release
+
+variables:
+  REGISTRY: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/sw1port-setup/${CI_COMMIT_TAG}"
+  WINDOWS_PACKAGE: "sw1port-setup-${CI_COMMIT_TAG}-windows-x64.exe"
+  LINUX_PACKAGE: "sw1port-setup-${CI_COMMIT_TAG}-x86_64.AppImage"
+
+.package:
+  stage: package
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web"
+  cache:
+    key: "downloads-${CI_JOB_NAME}"
+    paths:
+      - build/package/dl/
+  artifacts:
+    paths:
+      - build/package/out/
+    expire_in: 30 days
+
+appimage:
+  extends: .package
+  image: python:3.12-bookworm
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git file
+    - python3 packaging/build_appimage.py
+    - ls -l build/package/out
+
+windows:
+  extends: .package
+  tags:
+    - saas-windows-medium-amd64
+  script:
+    - if (-not (Get-Command python -ErrorAction SilentlyContinue)) { choco install python312 -y --no-progress; Import-Module "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"; refreshenv }
+    - python --version
+    - python packaging/build_windows.py
+    - Get-ChildItem build/package/out
+
+upload:
+  stage: release
+  image:
+    name: curlimages/curl:latest
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: appimage
+      artifacts: true
+    - job: windows
+      artifacts: true
+  script:
+    - 'curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "build/package/out/${WINDOWS_PACKAGE}" "${REGISTRY}/${WINDOWS_PACKAGE}"'
+    - 'curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "build/package/out/${LINUX_PACKAGE}" "${REGISTRY}/${LINUX_PACKAGE}"'
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: upload
+  script:
+    - echo "Release ${CI_COMMIT_TAG}"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "Sakura Wars (PC) port ${CI_COMMIT_TAG}"
+    description: >-
+      The installer, for Windows and for Linux (an AppImage; the game is played with Wine there).
+      It sets the game up from your own copy (the DVD, or a folder it is installed in) and builds the port's
+      program on your computer: the packages hold no file of the game's. See the README's "Installing".
+    assets:
+      links:
+        - name: "${WINDOWS_PACKAGE}"
+          url: "${REGISTRY}/${WINDOWS_PACKAGE}"
+          link_type: package
+        - name: "${LINUX_PACKAGE}"
+          url: "${REGISTRY}/${LINUX_PACKAGE}"
+          link_type: package
