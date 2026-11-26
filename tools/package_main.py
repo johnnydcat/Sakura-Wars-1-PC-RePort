@@ -23,6 +23,7 @@ def streams() -> None:
     for name, number in (("stdout", 1), ("stderr", 2)):
         if getattr(sys, name) is None:
             try:
+                os.fstat(number)   # (what a windowed program is started with may be no file at all)
                 stream = open(number, "w", encoding="utf-8", errors="replace", closefd=False)
             except OSError:
                 stream = open(os.devnull, "w")
