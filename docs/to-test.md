@@ -61,8 +61,8 @@ as the original has it unless it can go wrong.
 - Kohran's special attack with a target in reach (see "To watch" above): does her first robot, after it turns to
   the target, show somewhere odd for a moment?
 - The installer's windows (`install.ps1`), clicked through by hand. Its steps were only run by a script calling
-  them: the Browse dialogs, Cancel and its questions, Back and forth between steps, and the last page's Play and
-  Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
+  them: the Browse dialogs, Cancel and its questions, Back and forth between steps, the Licenses button's window,
+  and the last page's Play and Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
   (its links), and an installed game with the copy-protected program set up in place.
 - The cursor (`MouseCursorSeq`, 2026-11-24): it is now drawn again whenever it has moved. Measured with a test's
   cursor moved in circles: the title's menu and a waiting message went from about 10 pictures a second to 60.
@@ -88,7 +88,46 @@ as the original has it unless it can go wrong.
   on a click, opens the items' menu (empty there). Seen by a test's cursor and pictures at the title, with the
   keys before and after. Not seen: the same row by mouse and keys in a scene and in a battle, where the items
   are not greyed (that code was not changed).
-- The packages' build after its review (2026-11-25): the CI pipeline has still never run, and
-  `packaging/ci_python.ps1` (Python 3.12.10 for the Windows job) was not run, only read by PowerShell's parser.
-  The Windows package was built and used on Windows 11 with Python 3.10 and without Windows' C runtime in it;
-  it has not been started on a newly installed Windows 10 or 11, nor built with Python 3.12.
+- The installer's packages (2026-11-26). Done by tests, with no hand on them, on Windows 11 and on Ubuntu 26.04
+  under WSL: each package built from a clean checkout and its files listed (every licence text it shows is in
+  it); its window driven from inside through a whole install from the installed game, with Microsoft's files
+  from a folder (the AppImage's under xvfb and once more on WSLg's display); the Licenses window and
+  `--licenses`; the game the Windows package installed started to its title menu; without Microsoft's licence
+  accepted both stop before anything is fetched; the xwin they carry runs. Still for a person:
+  - **The download of Microsoft's headers and libraries.** No test accepts Microsoft's licence, so none of these
+    ran it. Tick the box on the Build page (or give `--accept-ms-license`) with an empty work folder, and see the
+    350 MB arrive and the build go on; break the connection once and install again, to see it go on from where
+    it stopped.
+  - **A build of the Windows package started by a double click, with an eye on the screen.** The package's
+    program has no console, and every compiler it started got a console of its own. On the Windows 11 this was
+    tested on, where Windows Terminal is the default terminal, a build so made some 550 consoles in two and a
+    half minutes, Windows Terminal opened a window for each and grew to 10 GB, the computer came near the end of
+    its memory, and the last eight compiler processes waited without using the processor until they were
+    stopped twelve minutes later (probably the stall seen once on 2026-11-25 too). The compiler is now started
+    without a window (`tools/clangcc.py`), and three builds after that, each with a new work folder, made no
+    console of a terminal and took about a minute to compile. But a test counts processes and does not look at
+    the screen: watch one build on Windows 11 and one on Windows 10, and see that no black window and no
+    terminal shows, not even for a moment.
+  - **The Licenses window by hand**: pick the entries with the mouse, scroll a long text, make the window small
+    and large, close it by its corner, open it while an install runs.
+  - **The window with long folder names.** With the test's long folders the Build page's last line and the last
+    page's "Delete them" button were cut off at the bottom of the window (it does not scroll). With the usual
+    folders (`%LOCALAPPDATA%\SW1Port`) there is more room: look, and at the smallest size the window takes.
+  - **A Linux desktop of its own.** On WSLg the window is drawn with the X server's own plain fonts, as under
+    xvfb: every text is there and can be read, none is cut off, but it is not what a desktop with its fonts
+    shows. Not seen: the AppImage started from a file manager, its icon, a display scaled to 150% or 200%, and
+    the Open the folder and Play buttons there.
+  - **The pipeline on GitLab.** It has never run. First protect the `v*` tags (README, Packaging), then start
+    it by hand ("Run pipeline": it only builds), then push a tag. What could be checked without GitLab was: the
+    file parses, every job has a script and a stage and its `needs` are jobs, the tag's expression takes
+    `v0.1`, `v1.2.3` and `v1.0-rc1` and leaves `v1`, `0.1` and `version-9.1`, both images are in their
+    registries under the digests named, and the `release` job and the Windows runner's tag are as GitLab's
+    documentation has them. Not checked by anything: the jobs on the runners themselves (GitLab calls its
+    Windows ones a beta), the upload to the package registry and the links of the release.
+  - **`packaging/ci_python.ps1` on the Windows runner.** Here only its download and check ran (`-VerifyOnly`:
+    the installer arrived, 27 MB, with the SHA-256 written in the script, and a wrong file was refused); the
+    installing was not run, so as not to install a Python on this computer. With it goes the Windows package
+    built with Python 3.12.10: the ones tested were built with 3.10.6. (Python 3.12.10's licence has the part
+    about Microsoft's library that the installer quotes: `packaging/build_windows.py` stops if it has not.)
+  - **A Windows 10 and a Windows 11 newly installed**, without the Visual C++ runtime that other programs bring:
+    does the Windows package start there, and build?

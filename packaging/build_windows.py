@@ -13,7 +13,8 @@ build's steps run by), with
     src/            this repository's files, as git has them (packaging/common.py checks that none is the game's)
     toolchain.zip   the compiler, unpacked on the player's computer the first time it builds
     package.json    the versions
-    licenses/       Python's licence (the compiler's are in toolchain.zip)
+    licenses/       Python's licence and PyInstaller's (its bootloader is the program's frame); the compiler's
+                    are in toolchain.zip. The installer shows them all (tools/licences.py)
 It holds no program, data or icon of the game, and none of Microsoft's headers and libraries: the installer
 downloads those from Microsoft once the player has accepted Microsoft's licence (tools/portbuild.py).
 
@@ -40,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import fetch_tools  # noqa: E402
+import licences as licences_ms  # noqa: E402  (tools/licences.py: common puts tools on the path)
 
 REQUIREMENTS = Path(__file__).resolve().parent / "requirements-windows.txt"
 # the scripts the build's steps run (by `this-program SCRIPT.py`): PyInstaller is told of them so that it brings
@@ -110,8 +112,16 @@ def main() -> int:
                  "into the package")
     (stage / "licenses").mkdir()
     shutil.copyfile(licence, stage / "licenses" / "Python-LICENSE.txt")
+    if licences_ms.MS_HEADING not in licence.read_text(encoding="utf-8", errors="replace"):
+        sys.exit(f"build_windows.py: {licence} does not say on what terms Microsoft's runtime library is passed on "
+                 f"(\"{licences_ms.MS_HEADING}\"), which the installer shows: is it python.org's Python?")
 
     python = environment()
+    # PyInstaller's own licence (the bootloader, which is the program's frame, is under it), from where pip put it
+    found = sorted((python.parent.parent / "Lib" / "site-packages").glob("pyinstaller-*.dist-info/**/COPYING.txt"))
+    if len(found) != 1:
+        sys.exit("build_windows.py: PyInstaller's COPYING.txt is not where it was expected in " + str(python.parent.parent))
+    shutil.copyfile(found[0], stage / "licenses" / "PyInstaller-bootloader-COPYING.txt")
     name = f"sw1port-setup-{info['sw1port']}-windows-x64"
     spec = work / (name + ".spec")
     spec.write_text(SPEC.format(

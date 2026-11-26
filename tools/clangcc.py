@@ -33,6 +33,7 @@ which is lower) is so, because the data is laid out as the original's (tools/lay
 Standard library only.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -368,6 +369,21 @@ def optimised(arguments: list[str]) -> bool:
     return bool(level) and level[-1] != "/Od"
 
 
+def quiet() -> dict:
+    """How the compiler is started (subprocess's options). Run by a program that has no console (the installer's
+    Windows package: its one program is a windowed one), a console program gets a console window of its own, and
+    the compiler is started three times for every file: hundreds of windows, each handed to the terminal program
+    where Windows 11 has one set as its default, which can use up the computer's memory and stop the build. So
+    there it is started without a window. Where there is a console (a build from a checkout) nothing changes."""
+    if os.name != "nt":
+        return {}
+    import ctypes
+    return {} if ctypes.windll.kernel32.GetConsoleCP() else {"creationflags": 0x08000000}   # CREATE_NO_WINDOW
+
+
+QUIET = quiet()
+
+
 def main() -> int:
     obj, source, compiler, *arguments = sys.argv[1:]
     source = Path(source)
@@ -400,7 +416,7 @@ def main() -> int:
             copy.write_bytes(fixer.text.encode("latin-1"))
             use = copy
         check = subprocess.run([compiler, *arguments, "-fsyntax-only", "-fno-caret-diagnostics", "-ferror-limit=0",
-                                f"-I{source.parent}", str(use)], capture_output=True, text=True, errors="replace")
+                                f"-I{source.parent}", str(use)], capture_output=True, text=True, errors="replace", **QUIET)
         diagnostics = []
         for line in (check.stdout + check.stderr).splitlines():
             m = re.search(r"([^/\\(]+)\((\d+),(\d+)\): (error|note): (.*)", line)
@@ -420,7 +436,7 @@ def main() -> int:
         return 1
     if not optimised(arguments):
         done = subprocess.run([compiler, *arguments, f"-I{source.parent}", f"/Fo{obj}", str(use)],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", **QUIET)
         sys.stdout.write(done.stdout)
         return done.returncode
     # optimised: to LLVM's assembly as the compiler's front end leaves it, the game's globals renamed in it
@@ -429,7 +445,7 @@ def main() -> int:
     first, second = OUT / (source.stem + ".0.ll"), OUT / (source.stem + ".ll")
     done = subprocess.run([compiler, *arguments, f"-I{source.parent}", "-Xclang", "-disable-llvm-passes",
                            "-Xclang", "-emit-llvm", f"/Fo{first}", str(use)],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", **QUIET)
     sys.stdout.write(done.stdout)
     if done.returncode:
         return done.returncode
@@ -438,7 +454,7 @@ def main() -> int:
     first.unlink()
     done = subprocess.run([compiler, *(a for a in arguments if a != "/showIncludes"), "-Wno-unused-command-line-argument",
                            f"/Fo{obj}", str(second)],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", **QUIET)
     sys.stdout.write(done.stdout)
     return done.returncode
 

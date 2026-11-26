@@ -14,7 +14,8 @@ package is made of and writes the AppImage to build/package/out:
 
 The AppImage's folder (the AppDir) is put together here: AppRun, the .desktop file and the icon, opt/python (the
 Python) and, under opt/sw1port: src/ (this repository's files, as git has them; packaging/common.py checks that
-none is the game's), toolchain/, licenses/ (the Python's, and those of what is linked into it) and package.json.
+none is the game's), toolchain/, licenses/ (the Python's, those of what is linked into it, and the AppImage runtime's) and package.json.
+The installer shows them all (tools/licences.py).
 AppRun starts src/tools/package_main.py: the installer.
 It holds no program, data or icon of the game (its icon is drawn here), and none of Microsoft's headers and
 libraries: the installer downloads those from Microsoft once the player has accepted Microsoft's licence
@@ -78,6 +79,9 @@ APPIMAGETOOL = ("appimagetool-1.9.1-x86_64.AppImage",
 RUNTIME = ("appimage-runtime-20251108-x86_64",
            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
            "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d")
+# the runtime's licence (MIT), which also names what is linked into the runtime and where those licences are
+RUNTIME_LICENCE = ("appimage-runtime-20251108-LICENSE", "https://raw.githubusercontent.com/AppImage/type2-runtime/20251108/LICENSE",
+                   "aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1")
 NAME = "sw1port-setup"
 APPRUN = """#!/bin/sh
 # The installer of the Sakura Wars (PC) port: tools/package_main.py, with the Python this AppImage carries.
@@ -156,6 +160,7 @@ def main() -> int:
     licences = {name: fetch_tools.download(downloads, f"python-build-standalone-{PBS}-{name}", PBS_RAW + name, sha256)
                 for name, sha256 in PYTHON_LICENCES.items()}
     licences["LICENSE.tk.txt"] = fetch_tools.download(downloads, *TK_LICENCE)
+    licences["AppImage-runtime-LICENSE.txt"] = fetch_tools.download(downloads, *RUNTIME_LICENCE)
     tool.chmod(0o755)
 
     # the Python: its archive is one folder, `python`
