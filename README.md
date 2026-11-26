@@ -208,6 +208,7 @@ option here counts for the one run, over the settings, and is not written to the
 | `-unlock` | unlocks what the game opens up as it is played (the title menu's post-game mode with its minigames, the extras' galleries and movies) and saves that to `SAVE\system.dat`, so once is enough |
 | `-scene CCPP` | starts in a script: chapter CC, part PP, as the files of `MACRO` are named (`-scene 0102`) |
 | `-stage N` | starts in battle N (0 to 26) |
+| `-minigame N` | starts in minigame N (0 to 15, the game's own order: 3 the cooking, 4 the cards, 6 the lost children), for tests |
 | `-var N=V` | with `-scene` or `-stage`: sets the story's variable N to V first; repeat it for several. Battle 12 needs its units' health from the battle before: `-stage 12 -var 15=100 -var 25=100 -var 35=100 -var 45=100 -var 55=100 -var 65=100 -var 75=100` |
 | `-mute` | no sound |
 | `-nopad` | no game pad is read (if Windows takes some other device for one and it pushes the cursor) |

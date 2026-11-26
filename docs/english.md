@@ -117,14 +117,29 @@ The PC program has 610 Japanese strings in its source, 514 outside the debug men
 
 The three minigames' talk is in the program and not in a message table.
 
-The Saturn translation has **no text** to take most of them from. The Saturn program does not hold these strings
+**The cooking minigame's talk is taken from the translation.** Its Saturn program, `SAKURA3/MINICOOK.BIN`, holds
+the 41 English lines as plain text, one after another, where the Japanese program has glyph numbers; they are
+the PC's 41 lines, six of them in another order (`COOK_ORDER` in `tools/english.py`). The tool finds them, gives
+each the PC line's leading `\r` or `\t` and its places for numbers, and writes them into `STRINGS.TXT` where
+nothing is filled in yet. The other two minigames' Saturn programs (`MINIMAIG.BIN`, `MINIHANA.BIN`) have their
+English as glyph numbers into a font of their own, two letters a glyph, which is not read yet; and the card
+game's talk on the PC is not the Saturn's (the PC explains its own buttons).
+
+A minigame draws its text itself, a character a step, so the port's strings never see a whole line. The game
+asks the port for the English of a line before it prints it (and of the pieces the lost children minigame builds
+its lines of: the names, the colours), and draws an English line's characters 12 pixels wide in the choices'
+font, a line 24 pixels below the last: four English lines take what three Japanese ones took. A line of the
+lost children minigame is built in 128 bytes: its English, with a name and a colour put in, must stay under
+that. `-minigame N` starts in a minigame (3 the cooking, 4 the cards, 6 the lost children), for tests.
+
+Apart from that, the Saturn translation has **no text** to take them from. The Saturn program does not hold these strings
 as Shift-JIS (one of 495 is found in its files), and the translated program files hold next to no English
 text: `SAKURA` 1 new string, `SLG.BIN` and `0SLG.BIN` none, each `WKLnn.BIN` 6 or 7. Its menus are pictures and
 tiles, redrawn. Only two minigames have English strings in their programs (`MINICOOK.BIN` 98, `HANAMAIN.BIN` 49),
 in a text encoding of their own on the Japanese side that was not worked out.
 
-So for these the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 499 strings with an empty English
-to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
+So the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 499 strings, with the cooking minigame's
+English and for the others an empty English to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
 the tool runs again, and `--strings FILE` takes English from another file of the format:
 
 ```
@@ -210,9 +225,10 @@ so the language can be changed in the middle of a scene (the settings page): the
 language. An English table has the path of the game's table it goes with; the files of the `ENGLISH` folder
 that stand in for the game's own (`docs/english-assets.md`) leave it out by its first bytes, `SW1E`: the game
 reads its own table. The game's source has
-six lines for it, each marked `PORT:`: the two places a message table is loaded and the one a message is found
-(`text_00424140.cpp`), the font of a message's characters (`text_00401000.cpp`), and a choice's text and font
-(`text_00422800.cpp`, `text_0041B880.cpp`). Without `-english` each of them does what it did.
+lines for it, each marked `PORT:`: the two places a message table is loaded and the one a message is found
+(`text_00424140.cpp`), the font of a message's characters (`text_00401000.cpp`), a choice's text and font
+(`text_00422800.cpp`, `text_0041B880.cpp`), and the minigames' text (`text_0044A260.cpp`: `MgPrintf` and
+`MgUpdateText`; `text_00450F80.cpp`: the lost children's pieces). Without `-english` each of them does what it did.
 
 ## What is left in Japanese
 
