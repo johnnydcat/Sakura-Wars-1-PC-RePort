@@ -122,8 +122,8 @@ as the original has it unless it can go wrong.
     the Open the folder and Play buttons there.
   - **The pipeline on GitLab.** Run by hand on 2026-11-26: "Run pipeline" built both packages, and both installed
     the game (Windows, Linux). The test tag `v0.9-test-1` started nothing: the pattern of a release's tag took one
-    `-` and no more; it now takes more (`v0.9-test-1`, still not `v1`, `0.1` or `version-9.1`). Not seen yet: a
-    release made by a tag (the upload to the package registry and the release's links).
+    `-` and no more; it now takes more (`v0.9-test-1`, still not `v1`, `0.1` or `version-9.1`). With that, a
+    test tag built both packages, uploaded them and made the release with its links (2026-11-26).
   - **`packaging/ci_python.ps1` on the Windows runner.** Here only its download and check ran (`-VerifyOnly`:
     the installer arrived, 27 MB, with the SHA-256 written in the script, and a wrong file was refused); the
     installing was not run, so as not to install a Python on this computer. With it goes the Windows package
