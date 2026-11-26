@@ -105,6 +105,10 @@ as the original has it unless it can go wrong.
   their scenes (the trial's choices in 0109, the shop in 0400, chapters 8 and 9's 60000 block).
 - The card game's tutorial (`-minigame 4,3`) beyond its first minute: the rest of its lines were checked by
   their length only.
+- A full sweep with English on (`tools/sweep.py`) is to be run again after any change to the game's `PORT:` lines
+  for English. The last one, 2026-11-26, after `-minigame N,MODE` and the trust panel's change: all 86 parts
+  start, only 0107 ends in the game's FILE OPEN ERROR box (as without English), and no log has "MessageData not
+  Found". It says that the parts start and run 40 seconds with clicks, not that their text was read.
 - The minigames' talk from the translation (`tools/english_minigames.py`): its places in the Saturn programs are
   those of the Japanese game and of translation v2.1. Another release of either should be passed over with a
   line saying so; none was at hand to try.
