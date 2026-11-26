@@ -137,6 +137,12 @@ FUSE to start; without FUSE,
 before it runs it. Both take `tools/install.py`'s command line as well
 (`sw1port-setup-... SOURCE FOLDER --build --accept-ms-license`).
 
+The window's Licenses button shows what the package carries of others (Python, the compiler and the rest) with
+every licence's text, read from the package itself; `sw1port-setup-... --licenses` prints the same. The Windows
+package holds one library of Microsoft's, which comes with its Python: the first page and the Licenses window say
+what it is and on what terms it is passed on, and that by using the package you agree to those terms (see
+[Packaging](#packaging)).
+
 ### From a checkout
 
 Run `install.ps1` (right-click, Run with PowerShell; or `python tools/install_gui.py`; on Linux `./install.sh`)
@@ -172,6 +178,8 @@ python tools/install.py D:\ C:\Games\Sakura1 --xdelta PATH\TO\patch.xdelta --bui
 `--build` builds the port first, as the windows do (`tools/portbuild.py`). `--accept-ms-license` says that you
 accept [Microsoft's licence](https://go.microsoft.com/fwlink/?LinkId=2086102) for the headers and libraries it
 then downloads; without it, and without `--sdk DIR` (a folder that has them), it stops before downloading.
+`python tools/install.py --licenses` prints what an installer's package carries of others, with the licences'
+texts, and stops; from a checkout it says that nothing is bundled.
 
 The source is the DVD (its drive, or a copy of its files) or a folder the game is already installed in; the script
 tells which. From the DVD it reads the data out of the InstallShield cabinets (`tools/iscab.py`; every file's
@@ -338,9 +346,12 @@ a second run downloads nothing):
 | Python and tkinter | the Python the script runs with (python.org's), packed by PyInstaller 6.22.3. PyInstaller and what it needs are installed into `build/package/venv-windows` at the versions, and with the SHA-256, written in `packaging/requirements-windows.txt` | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)'s release 20261110: Python 3.12.16 with Tcl/Tk 9.0.4 and the other libraries it uses linked into it (`install_only_stripped`, for glibc 2.17 or newer) | PSF; for the AppImage's Python also Tcl/Tk's, OpenSSL's and the other linked libraries' own; PyInstaller's bootloader GPL with an exception for what it packs. With the Windows Python comes Microsoft's Visual C++ runtime library: see below |
 | the frame | PyInstaller's one-file program | [appimagetool](https://github.com/AppImage/appimagetool) 1.9.1 and the AppImage runtime of 20251108 | MIT |
 
-Their licences go into the package (`toolchain/licenses`; Python's as `licenses/Python-LICENSE.txt`, and in the
-AppImage, beside it, those of what is linked into its Python: python-build-standalone's `LICENSE.*.txt` files of
-that release, and Tk's).
+Their licences go into the package: the compiler's in `toolchain/licenses`; in `licenses`, Python's as
+`Python-LICENSE.txt`, in the Windows package PyInstaller's as `PyInstaller-bootloader-COPYING.txt`, and in the
+AppImage those of what is linked into its Python (python-build-standalone's `LICENSE.*.txt` files of that
+release, and Tk's) and the AppImage runtime's, which names what is linked into the runtime.
+The installer shows them: `tools/licences.py` lists the licence files the running package holds, whatever they
+are, for the window's Licenses button and for `--licenses`, so what is shown is what is carried.
 Every one of these is a release its project keeps, named by its version or date. The variable `SW1PORT_MIRROR`
 may name a place, a URL, where copies of the downloads are looked for first (`build/package/dl` has them after a
 build): for building where the projects' pages can't be reached.
@@ -362,6 +373,10 @@ to use Microsoft's marks, not to run it on other systems than Microsoft's, and t
 must agree to terms that protect it as Microsoft's own do), and says too that Python's own `.exe`, `.dll` and `.pyd` files have Microsoft's code linked
 into them. Microsoft lists the file under "Visual C++ Runtime Files" in its
 [Distributable Code for Visual Studio 2022](https://learn.microsoft.com/visualstudio/releases/2022/redistribution).
+The installer tells whoever gets it: its first page names the file and says that using the installer is agreeing
+to Microsoft's terms for it, and the Licenses window (and `--licenses`) says what the file is and quotes that part
+of Python's licence from the package's own copy. That is a notice, not a box to tick: Python's licence asks that
+those who get the file agree to such terms, and does not say in what form.
 Windows' own C runtime (`ucrtbase.dll` and the `api-ms-win-*.dll` names for it) is not in the package:
 PyInstaller packs a copy when it finds one beside some program on the `PATH` of the computer that builds, so
 `packaging/build_windows.py` leaves it out, and stops if another library of Microsoft's would get in. It is a
@@ -379,17 +394,33 @@ the source there and runs `tools/configure.py --toolchain clang` and ninja.
 registry and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
 artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag).
 
-A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`) **and is a protected tag**. So
-that not everyone who can push to the repository can publish a release, protect the tags in GitLab: in the
-project's Settings > Repository > Protected tags, add the pattern `v*` and allow only maintainers to create such
-tags. Until that is done no tag makes a release, and any other tag never does.
+A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`) **and is a protected tag**.
+A protected tag is a setting of the project on GitLab, not something in the repository: it names a pattern and
+says who may create tags that match it. It matters because a release's tag publishes: without the setting,
+everyone who can push to the repository could push a tag and so put out a release under the project's name; with
+it, only those you name can. To set it (you need the Maintainer or Owner role in the project):
+
+1. On the project's page, in the left sidebar, open **Settings > Repository** and expand **Protected tags**.
+2. Select **Add new**.
+3. Select **Tag**, type `v*` and select **Create wildcard**.
+4. In **Allowed to create**, select **Maintainers**.
+5. Select **Protect**.
+
+Until that is done, pushing a tag such as `v0.1` builds nothing and releases nothing: the pipeline has no job for
+a tag that is not protected. Once it is done, a maintainer who pushes such a tag (`git tag v0.1`, then
+`git push origin v0.1`) starts the pipeline that builds both packages and publishes the release. A tag that was
+pushed before the setting was made stays without a release: delete it and push it again. A tag that does not
+look like a version never makes a release, protected or not.
 
 What the pipeline runs with is named by version and checked: the two images (Docker's `python` for the AppImage
 and the upload, GitLab's `glab` for the release) by their digest; the Windows job's Python (3.12.10, python.org's
 installer) by the SHA-256 in `packaging/ci_python.ps1`; PyInstaller by `packaging/requirements-windows.txt`; what
 a package is made of by the SHA-256 in the scripts. **The pipeline has not been run yet**: the two scripts were
-run by hand, on Windows 11 (with Python 3.10) and on Ubuntu 26.04, and the file's syntax checked;
-`packaging/ci_python.ps1` has not been run.
+run by hand, on Windows 11 (with Python 3.10) and on Ubuntu 26.04. Of `.gitlab-ci.yml` what can be checked
+without GitLab was (2026-11-26): that it parses, that every job has what GitLab asks of a job, the release's tag
+expression against examples, that both images are in their registries under the digests named, and the `release`
+keyword against GitLab's documentation. Of `packaging/ci_python.ps1` the download and its check were run
+(`-VerifyOnly`, which installs nothing); the installing was not. `docs/to-test.md` lists what is left.
 
 ## How it links
 
@@ -465,7 +496,7 @@ objects before the link:
 - `tools/`: the build (`configure.py`, `vsrun.py`, `canon.py`, `icon.py`), the checks (`layout.py`,
   `gamerun.py`), the build with clang (`clangcc.py`, `rcutf8.py`), `sync_decomp.py`, and the installer (`install.py` and `install_gui.py`, with `iscab.py` and `vcdiff.py`; `config/files.txt` is
   the list of the game's files they check against; `portbuild.py` builds the port for it, `package_main.py` is
-  what a package starts).
+  what a package starts, `licences.py` lists what a package carries of others).
 - `packaging/`: makes the installer's packages (`build_windows.py`, `build_appimage.py`, with `fetch_tools.py`
   and `common.py`); `.gitlab-ci.yml` runs them.
 - `third_party/pl_mpeg/`: the MPEG-1 decoder (MIT).
@@ -477,4 +508,5 @@ the decompilation's, MIT (`game/LICENSE`). pl_mpeg is MIT. The game itself is SE
 repository, nor of the installer's packages; what those bring of others' is listed under
 [Packaging](#packaging) (the Windows package's Python brings one library of Microsoft's, said there), and
 Microsoft's headers and libraries, which a build on your computer downloads, stay Microsoft's, under the licence
-you accept for them.
+you accept for them. A package's installer shows the licences of all it carries (its Licenses button, or
+`--licenses`).
