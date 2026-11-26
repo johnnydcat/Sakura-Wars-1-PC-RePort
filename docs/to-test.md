@@ -67,8 +67,8 @@ as the original has it unless it can go wrong.
   (its links), and an installed game with the copy-protected program set up in place.
 - The cursor (`MouseCursorSeq`, 2026-11-24): it is now drawn again whenever it has moved. Measured with a test's
   cursor moved in circles: the title's menu and a waiting message went from about 10 pictures a second to 60.
-  To look at by hand: that it feels right, and that nothing else flickers or slows where the cursor moves
-  (the theatre on foot, battles, the minigames, which have cursors of their own and were not changed).
+  Looked at by hand on 2026-11-26 and right: the title's menu, a waiting message, the theatre on foot, a battle
+  and a minigame (nothing flickers or slows where the cursor moves).
 - Linux with Wine (2026-11-24, Wine 10, Ubuntu 26.04 under WSL): started, played into a new game and into battle
   0's opening with a test's input, text right with IPA Gothic. Not done: listening to the sound, a real pad, a
   long session, full screen (Alt+Enter), the installer from a DVD mounted there, and what the text looks like
