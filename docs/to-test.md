@@ -131,5 +131,5 @@ as the original has it unless it can go wrong.
     installing was not run, so as not to install a Python on this computer. With it goes the Windows package
     built with Python 3.12.10: the ones tested were built with 3.10.6. (Python 3.12.10's licence has the part
     about Microsoft's library that the installer quotes: `packaging/build_windows.py` stops if it has not.)
-  - **A Windows 10 and a Windows 11 newly installed**, without the Visual C++ runtime that other programs bring:
-    does the Windows package start there, and build?
+  - **A Windows newly installed.** On 2026-11-26 the Windows package installed the game and the game ran in Windows
+    Sandbox (a clean Windows 11, without the Visual C++ runtime that other programs bring). Not seen: Windows 10.
