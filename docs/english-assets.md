@@ -45,7 +45,10 @@ In 41 files the first record is not a picture's (the game never asks for it), an
 `spr.py decode` gives a PNG (RGBA; one picture, or a sheet of all of them with a `.guide.png` that shows their
 frames and numbers) and a sidecar `.json`: the pictures' places on the sheet, the formats, and the whole original
 file. `spr.py build WORK OUT` makes a `.SPR` for every sidecar whose PNG no longer matches, replacing only the
-pictures that changed; everything else in the file is the original's, byte for byte.
+pictures that changed; everything else in the file is the original's, byte for byte. A picture it can't use (a
+PNG of another size, of 16 bits a channel or interlaced, cut short, without its sidecar, or with a damaged one) is
+named with what is wrong and what was expected; that file's `.SPR` is not written (one written by an earlier build
+stays as it is), the others are built, and `build` ends with the count of those left out and an exit code of 1.
 
 Round trip (`spr.py roundtrip`): every picture decoded, written to a PNG, read back and packed again. A file left
 unedited comes out byte-identical always (unchanged pictures keep their bytes). Packed again by force, the files
@@ -99,8 +102,9 @@ inside `.DAT` and program files) are not worked out.
 
 `SAKURA4` is Sega FILM files one after another, each starting on a sector: 31 on disc 1, 19 on disc 2, 288x144
 Cinepak at 24 or 30 frames a second, 32 kHz sound. The translation has no subtitle text or timing table: it
-encoded the movies again with the words drawn in the picture (each movie keeps its place and length; 19 differ on
-disc 1, 13 on disc 2).
+encoded the movies again with the words drawn in the picture (each movie keeps its place and length; 19 of the 31
+differ on disc 1, 13 of the 19 on disc 2: the ones `saturn_film.py subtitles` lists, each with at least one
+subtitle found).
 
 The PC's movies are the same ones, in the same order and at the same lengths within a few tenths of a second:
 disc 1's Nth is `MOVIE0NN.MPG`, disc 2's `MOVIE1NN.MPG` (576x288 MPEG-1 at 23.976 or 30 frames a second; the PC
@@ -112,4 +116,10 @@ discs (brightness only), finds the frames where the translated one has text the 
 each movie `MOVIEnnn.csv` (cue, start, end), `MOVIEnnn_NN.png` (each cue's part of the picture, numbered) and
 `MOVIEnnn.txt` to type the text into. `saturn_film.py srt MOVIEnnn.csv MOVIEnnn.txt GAME\ENGLISH\MOVIE\MOVIEnnn.srt`
 joins them. The finder also takes some changes of picture for text and cuts a subtitle in two where the scene
-changes under it: a cue left empty in the `.txt` is dropped, and `N-M` joins cues.
+changes under it: a cue left empty in the `.txt` is dropped, and `N-M` joins cues. In the `.txt` a number is a
+cue's only at the start or after an empty line, as in SubRip: type the text on the lines right under the number,
+and a line of the text that is only a number (`1920`) stays text.
+
+Given something that is not what they read (a folder that is not the game's, a file that is not a disc image or
+is cut short, a file that is not there), the four tools end with one line that names it and says what was
+expected, and an exit code of 1.
