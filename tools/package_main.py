@@ -3,6 +3,7 @@
 
     (no arguments)                  the installer's windows (tools/install_gui.py)
     SOURCE FOLDER [options]         the installer on the command line (tools/install.py: its options)
+    --licenses                      what the package carries of others, and their licences (tools/licences.py)
     SCRIPT.py [arguments]           runs a Python script
 
 The last is how the Windows package builds the port without a Python installed: the package's one program is the

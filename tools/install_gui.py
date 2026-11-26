@@ -24,6 +24,7 @@ from tkinter import filedialog, messagebox, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install  # noqa: E402
+import licences  # noqa: E402
 import portbuild  # noqa: E402
 
 STEPS = ("Checks", "Source", "Files", "Program", "Build", "Requirements", "Install")
@@ -118,6 +119,8 @@ class App(tk.Tk):
         self.next_button.pack(side="right", padx=8)
         self.back_button = ttk.Button(bar, text="Back", command=self.back)
         self.back_button.pack(side="right")
+        ttk.Button(bar, text="Licenses", command=self.licences).pack(side="left")
+        self.licences_window = None
         ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
         self.body = ttk.Frame(self, padding=(22, 16))
         self.body.pack(side="left", fill="both", expand=True)
@@ -187,6 +190,51 @@ class App(tk.Tk):
                 self.stop.set()
         elif self.installed or self.page == 0 or messagebox.askyesno("Install", "Leave the installer?", parent=self):
             self.destroy()
+
+    def licences(self) -> None:
+        """The Licenses button: a window with what the package carries of others, and every licence's text
+        (tools/licences.py reads them from the package)."""
+        if self.licences_window is not None and self.licences_window.winfo_exists():
+            self.licences_window.lift()
+            return
+        sections = [(title, licences.plain(text)) for title, text in licences.sections()]
+        window = self.licences_window = tk.Toplevel(self)
+        window.title("Licenses")
+        window.geometry("900x560")
+        window.minsize(640, 360)
+        bar = ttk.Frame(window, padding=8)
+        bar.pack(side="bottom", fill="x")
+        ttk.Button(bar, text="Close", command=window.destroy).pack(side="right")
+        left = ttk.Frame(window, padding=(8, 8, 0, 0))
+        left.pack(side="left", fill="y")
+        names = tk.Listbox(left, width=max(len(title) for title, _ in sections) + 2, exportselection=False,
+                           activestyle="none", relief="solid", borderwidth=1, highlightthickness=0)
+        names_scroll = ttk.Scrollbar(left, orient="vertical", command=names.yview)
+        names.configure(yscrollcommand=names_scroll.set)
+        names_scroll.pack(side="right", fill="y")
+        names.pack(side="left", fill="y")
+        for title, _ in sections:
+            names.insert("end", title)
+        right = ttk.Frame(window, padding=(8, 8, 8, 0))
+        right.pack(side="left", fill="both", expand=True)
+        scroll = ttk.Scrollbar(right, orient="vertical")
+        scroll.pack(side="right", fill="y")
+        box = tk.Text(right, font=self.mono, relief="solid", borderwidth=1, wrap="word", padx=8, pady=6,
+                      yscrollcommand=scroll.set, state="disabled")
+        box.pack(side="left", fill="both", expand=True)
+        scroll.configure(command=box.yview)
+
+        def choose(number: int) -> None:
+            names.selection_clear(0, "end")
+            names.selection_set(number)
+            names.see(number)
+            box.configure(state="normal")
+            box.delete("1.0", "end")
+            box.insert("1.0", sections[number][1])
+            box.configure(state="disabled")
+        names.bind("<<ListboxSelect>>", lambda _: names.curselection() and choose(names.curselection()[0]))
+        window.choose = choose   # (and for a test to turn the pages by)
+        choose(0)
 
     # ---- work off the window's thread
 
@@ -266,6 +314,12 @@ class App(tk.Tk):
                 ttk.Label(column, text=detail, wraplength=WRAP - 30, foreground="#666666", justify="left").pack(anchor="w")
         if any(good is False for good, _, _ in rows):
             self.next_button.configure(state="disabled")
+        if portbuild.package() is not None:   # what a package carries of others: said here, shown by the button
+            ms = licences.microsoft(licences.carried())
+            self.text("This installer carries programs of others, each under its own licence."
+                      + (f" With Python comes a runtime library of Microsoft's ({', '.join(ms[0])}): by using this "
+                         "installer you agree to Microsoft's terms for it." if ms else "")
+                      + " The Licenses button below shows them all.", pady=(14, 0)).configure(foreground="#666666")
 
     # ---- 2: from where
 
