@@ -42,6 +42,9 @@ int Port_MinigameLine(int line);                   /* a line's height */
 int Port_MinigameChar(int dc, int x, int y, int c);   /* draws an English character: 1 (12 pixels wide); 0: not English */
 const char* Port_EnglishMessage(const void* table, int id);
 int Port_MessageFont(int font, const char* text);
+void Port_EnglishBuilt(const char* built, const char* format, const char* a, const char* b, const char* c);   /* a line built
+                                                      by wsprintf of a format and its pieces (%s; 0: no more) */
+void Port_EnglishFit(int width);                   /* the English texts drawn from now on are to fit in this width (0: any) */
 const char* Port_EnglishChoice(const char* text);   /* a choice's text: without its sign; then the font for its lines */
 int Port_ChoiceFont(int font);
 #ifdef __cplusplus

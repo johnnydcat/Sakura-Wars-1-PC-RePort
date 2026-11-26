@@ -646,7 +646,9 @@ default:q->face=24;
 /* Draws the panel's side: 1 the words, 2 the numbers. */
 void DrawTrustPanel(TrustPanel *p, unsigned char mode) {
  WindowClearText(g_trust.panels[p->row]);
+ Port_EnglishFit(128);   /* PORT: an English line wider than the panel's text place (128 pixels) gets narrower letters */
  switch(mode) { case 1: DrawTrustWords(p); break; case 2: DrawTrustNumbers(p); break; }
+ Port_EnglishFit(0);   /* PORT */
 }
 
 #pragma optimize("", on)
@@ -714,8 +716,11 @@ if(value) {
 if(value>99){value=99; n=value;}
 unsigned char tens=n/10;
 n=value-(unsigned char)(tens*10);
-if(!tens){wsprintfA(out,"%s\201{\201@%s",g_trust.words[6+kind],g_trust.words[9+n]);return;}
+if(!tens){wsprintfA(out,"%s\201{\201@%s",g_trust.words[6+kind],g_trust.words[9+n]);
+Port_EnglishBuilt(out,"%s\201{\201@%s",g_trust.words[6+kind],g_trust.words[9+n],0);   /* PORT: English: the line's English is built of the format's and the pieces' */
+return;}
 wsprintfA(out,"%s\201{%s%s",g_trust.words[6+kind],g_trust.words[9+tens],g_trust.words[9+n]);
+Port_EnglishBuilt(out,"%s\201{%s%s",g_trust.words[6+kind],g_trust.words[9+tens],g_trust.words[9+n]);   /* PORT: English, likewise */
 }}
 
 /* Puts the panel's face on it. */

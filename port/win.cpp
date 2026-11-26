@@ -37,12 +37,44 @@ const wchar_t* PortWide(const char* text, int count, int* length)
     return text ? out : 0;
 }
 
-/* A text the game draws, in UTF-16: its English if -english has one for it (port/english.cpp), else as it is. */
-static const wchar_t* Drawn(const char* text, int count, int* length)
+/* A text the game draws, in UTF-16: its English if -english has one for it (port/english.cpp), else as it is.
+   An English text that is to fit a width (PortEnglishFitWidth: the trust panel's) and is wider gets a narrower
+   font: the one in dc with its letters' width cut down, selected into dc; *wider is then the font to put back
+   (Restore), else 0. */
+static const wchar_t* Drawn(HDC dc, const char* text, int count, int* length, HGDIOBJ* wider)
 {
+    *wider = 0;
     const wchar_t* english = PortEnglishString(text, count, length);
-    return english ? english : PortWide(text, count, length);
+    if (!english) return PortWide(text, count, length);
+    int fit = PortEnglishFitWidth();
+    SIZE size = { 0, 0 };
+    if (!fit || *length <= 0 || !GetTextExtentPoint32W(dc, english, *length, &size) || size.cx <= fit) return english;
+    static struct { HGDIOBJ from; int width; HFONT font; } made[16];
+    static int next;
+    HGDIOBJ font = GetCurrentObject(dc, OBJ_FONT);
+    LOGFONTW ask;
+    TEXTMETRICW metrics;
+    if (!GetObjectW(font, sizeof(ask), &ask) || !GetTextMetricsW(dc, &metrics)) return english;
+    /* (the letters are of one width: a line of that many fits when each is this wide) */
+    for (int width = metrics.tmAveCharWidth * fit / size.cx; width >= 4; --width) {
+        HFONT narrow = 0;
+        for (int i = 0; i < 16; ++i) if (made[i].from == font && made[i].width == width) narrow = made[i].font;
+        if (!narrow) {
+            ask.lfWidth = width;
+            narrow = CreateFontIndirectW(&ask);
+            if (!narrow) break;
+            int at = next++ & 15;
+            if (made[at].font) DeleteObject(made[at].font);
+            made[at].from = font; made[at].width = width; made[at].font = narrow;
+        }
+        HGDIOBJ old = SelectObject(dc, narrow);
+        if (!*wider) *wider = old;
+        if (GetTextExtentPoint32W(dc, english, *length, &size) && size.cx <= fit) break;
+    }
+    return english;
 }
+
+static void Restore(HDC dc, HGDIOBJ wider) { if (wider) SelectObject(dc, wider); }
 
 extern "C" {
 
@@ -241,12 +273,14 @@ LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, in
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return PortEnglishExtent(text, count, line); }
-    const wchar_t* wide = Drawn(text, count, &length);
+    HGDIOBJ wider;
+    const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
-    if (!height) return TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin);
+    if (!height) { LONG drawn = TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin); Restore(dc, wider); return drawn; }
     int mode = OwnBackground(dc, x, y, LOWORD(GetTabbedTextExtentW(dc, wide, length, tabs, stops)), height);
     LONG size = TabbedTextOutW(dc, x, y - shift, wide, length, tabs, stops, origin);
     if (mode) SetBkMode(dc, mode);
+    Restore(dc, wider);
     return MAKELONG(LOWORD(size), height);
 }
 
@@ -254,9 +288,11 @@ DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs,
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) return PortEnglishExtent(text, count, line);
-    const wchar_t* wide = Drawn(text, count, &length);
+    HGDIOBJ wider;
+    const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
     DWORD size = GetTabbedTextExtentW(dc, wide, length, tabs, stops);
+    Restore(dc, wider);
     return height ? MAKELONG(LOWORD(size), height) : size;   /* (the game steps down a line by this height) */
 }
 
@@ -264,14 +300,16 @@ BOOL WINAPI Port_TextOutA(HDC dc, int x, int y, LPCSTR text, int count)
 {
     int length, shift;
     if (int line = PortEnglishFont(dc)) { StandIn(dc, &shift); PortEnglishOut(dc, x, y, text, count, line, shift); return TRUE; }
-    const wchar_t* wide = Drawn(text, count, &length);
+    HGDIOBJ wider;
+    const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
-    if (!height) return TextOutW(dc, x, y, wide, length);
+    if (!height) { BOOL plain = TextOutW(dc, x, y, wide, length); Restore(dc, wider); return plain; }
     SIZE size = { 0, 0 };
     GetTextExtentPoint32W(dc, wide, length, &size);
     int mode = OwnBackground(dc, x, y, size.cx, height);
     BOOL drawn = TextOutW(dc, x, y - shift, wide, length);
     if (mode) SetBkMode(dc, mode);
+    Restore(dc, wider);
     return drawn;
 }
 

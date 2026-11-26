@@ -301,17 +301,94 @@ static String* FindString(const char* text, int count)
     return (String*)bsearch(&key, s_strings, s_stringCount, sizeof(String), CompareStrings);
 }
 
+/* Lines the game builds from pieces (wsprintf: the trust panel's numbers). The built line is in no list, but its
+   format and its pieces are strings of the program, so they are in STRINGS.TXT: the game tells here what it built
+   and of what, the English line is built the same way (each %s of the format's English is the next piece's
+   English; a format or a piece without English is taken as it is), and is then the built line's English as if
+   it had been listed. Nothing is remembered if neither the format nor a piece has English. */
+struct Built {
+    char* japanese;
+    int bytes;
+    wchar_t* english;
+    int length;
+};
+static Built* s_built;
+static int s_builtCount;
+enum { BUILT_MOST = 1024 };
+
+static Built* FindBuilt(const char* text, int count)
+{
+    if (count < 0) count = lstrlenA(text);
+    for (int i = 0; i < s_builtCount; ++i)
+        if (s_built[i].bytes == count && !memcmp(s_built[i].japanese, text, count)) return &s_built[i];
+    return 0;
+}
+
+extern "C" void Port_EnglishBuilt(const char* built, const char* format, const char* a, const char* b, const char* c)
+{
+    if (!g_port.english || !built || !format || !*built || FindBuilt(built, -1) || s_builtCount >= BUILT_MOST) return;
+    const char* pieces[3] = { a, b, c };
+    const String* english[3];
+    const String* whole = FindString(format, -1);
+    bool any = whole != 0;
+    for (int i = 0; i < 3; ++i) { english[i] = pieces[i] ? FindString(pieces[i], -1) : 0; any = any || english[i]; }
+    if (!any) return;
+    wchar_t pattern[256], line[512];
+    int patternLength = 0, length = 0, next = 0;
+    const wchar_t* from = whole ? whole->english : PortWide(format, -1, &patternLength);
+    if (whole) patternLength = whole->length;
+    if (patternLength > 255) patternLength = 255;
+    memcpy(pattern, from, patternLength * sizeof(wchar_t));
+    for (int i = 0; i < patternLength && length < 500; ++i) {
+        if (pattern[i] != L'%' || i + 1 >= patternLength) { line[length++] = pattern[i]; continue; }
+        ++i;
+        if (pattern[i] != L's') { line[length++] = pattern[i]; continue; }   /* (%%: a percent sign) */
+        if (next >= 3 || !pieces[next]) { ++next; continue; }
+        int pieceLength = 0;
+        const wchar_t* piece = english[next] ? english[next]->english : PortWide(pieces[next], -1, &pieceLength);
+        if (english[next]) pieceLength = english[next]->length;
+        for (int k = 0; k < pieceLength && length < 500; ++k) line[length++] = piece[k];
+        ++next;
+    }
+    line[length] = 0;
+    if (!s_built) s_built = (Built*)calloc(BUILT_MOST, sizeof(Built));
+    if (!s_built) return;
+    Built* entry = &s_built[s_builtCount];
+    entry->bytes = lstrlenA(built);
+    entry->japanese = (char*)malloc(entry->bytes + 1);
+    entry->english = (wchar_t*)malloc((length + 1) * sizeof(wchar_t));
+    if (!entry->japanese || !entry->english) return;
+    memcpy(entry->japanese, built, entry->bytes + 1);
+    memcpy(entry->english, line, (length + 1) * sizeof(wchar_t));
+    entry->length = length;
+    ++s_builtCount;
+}
+
 /* The English for a text the game draws (count bytes, -1: to its zero), or 0. */
 const wchar_t* PortEnglishString(const char* text, int count, int* length)
 {
     /* A single character is not looked up: the game draws its messages a character a call, and one of a message
-       still in Japanese would be taken for a program string of that one character. */
+       still in Japanese would be taken for a program string of that one character. (Such a string's English is
+       still a piece of a built line: above.) */
     if (text && (count < 0 ? lstrlenA(text) : count) <= 2) return 0;
     const String* found = FindString(text, count);
-    if (!found) return 0;
-    if (length) *length = found->length;
-    return found->english;
+    if (found) {
+        if (length) *length = found->length;
+        return found->english;
+    }
+    const Built* built = g_port.english && text && s_builtCount ? FindBuilt(text, count) : 0;
+    if (!built) return 0;
+    if (length) *length = built->length;
+    return built->english;
 }
+
+/* A place too narrow for its English: the game says how wide the place is that the texts drawn from now on stand
+   in (0: no more), and an English text wider than that is drawn with narrower letters (port/win.cpp). The
+   Japanese text is never touched. */
+static int s_fit;
+
+extern "C" void Port_EnglishFit(int width) { s_fit = width; }
+int PortEnglishFitWidth() { return g_port.english ? s_fit : 0; }
 
 /* The minigames' talk. A minigame draws its text itself, a character a step (MgUpdateText), each in a place of 28
    pixels, a line 32 below the last: the port's strings never see the whole. So the game asks here for the English
