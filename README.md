@@ -111,7 +111,7 @@ Windows) and without the registry, and builds the port's program if it isn't bui
 
 The [releases](https://gitlab.com/johnny-d-cat-group/sakura-wars-1-pc-port/-/releases) have the installer as one
 program for Windows (`sw1port-setup-VERSION-windows-x64.exe`) and as an AppImage for Linux
-(`sw1port-setup-VERSION-x86_64.AppImage`: make it executable and run it), each about 60 MB. Neither needs Python, Visual Studio or
+(`sw1port-setup-VERSION-x86_64.AppImage`: make it executable and run it), each between 60 and 70 MB. Neither needs Python, Visual Studio or
 anything else installed, and neither holds a file of the game's, the port's program included: the installer
 builds that on your computer, from the source it brings and your own `ADVcore.exe`. What that takes:
 
