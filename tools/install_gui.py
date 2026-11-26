@@ -618,6 +618,7 @@ class App(tk.Tk):
 
         def job(feed):
             port = install.PORT
+            install.writable(dest)   # (before the minutes a build takes)
             if plan == "build":
                 port = portbuild.build(self.unprotected, feed, accepted, sdk)
             feed.phase("Installing the game's files")

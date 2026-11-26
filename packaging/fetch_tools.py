@@ -21,6 +21,11 @@ build/package/toolchain-windows or -linux):
 Every download is checked against the SHA-256 written here (the ones the projects publish), and kept in
 --downloads (default build/package/dl) so that a second run downloads nothing. LLVM's archive for Windows is large
 (0.9 GB; llvm-mingw's is 80 MB): it is read once and only those files are taken out.
+
+SW1PORT_MIRROR may name a place (a URL ending in a folder) where copies of the downloads are kept under the names
+they have in --downloads: a file is asked for there first, and from its project if it isn't there. It is checked
+against the same SHA-256 wherever it comes from. This is for the files a project does not keep for good (see
+PYTHON in packaging/build_appimage.py).
 Standard library only.
 """
 import argparse
@@ -31,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -93,17 +99,29 @@ def download(folder: Path, name: str, url: str, sha256: str) -> Path:
     path = folder / name
     if not path.exists():
         folder.mkdir(parents=True, exist_ok=True)
-        print(f"downloading {url}", flush=True)
         part = path.with_name(name + ".part")
-        request = urllib.request.Request(url, headers={"User-Agent": "sw1port-packaging"})
-        with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as f:
-            total, done, shown = int(response.headers.get("Content-Length") or 0), 0, -1
-            while piece := response.read(1 << 20):
-                f.write(piece)
-                done += len(piece)
-                if total and done * 10 // total != shown:
-                    shown = done * 10 // total
-                    print(f"  {shown * 10}% of {total >> 20} MB", flush=True)
+        mirror = os.environ.get("SW1PORT_MIRROR")
+        sources = ([mirror.rstrip("/") + "/" + urllib.parse.quote(name)] if mirror else []) + [url]
+        for source in sources:
+            print(f"downloading {source}", flush=True)
+            request = urllib.request.Request(source, headers={"User-Agent": "sw1port-packaging"})
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as f:
+                    total, done, shown = int(response.headers.get("Content-Length") or 0), 0, -1
+                    while piece := response.read(1 << 20):
+                        f.write(piece)
+                        done += len(piece)
+                        if total and done * 10 // total != shown:
+                            shown = done * 10 // total
+                            print(f"  {shown * 10}% of {total >> 20} MB", flush=True)
+                break
+            except OSError as e:   # (not there, or no connection)
+                part.unlink(missing_ok=True)
+                if source == sources[-1]:
+                    sys.exit(f"fetch_tools.py: {source} can't be downloaded ({e}). If the project has replaced or "
+                             "removed its release, correct the script that names it, or keep a copy of the file "
+                             "and name its place with SW1PORT_MIRROR")
+                print(f"  not there ({e})", flush=True)
         part.replace(path)
     found = sha256_of(path)
     if found != sha256:

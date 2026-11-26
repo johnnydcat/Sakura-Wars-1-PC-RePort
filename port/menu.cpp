@@ -232,12 +232,20 @@ extern "C" void Port_OptionDrawMain(int window, unsigned flags, int selected, ch
     PutText(w, label, SETTINGS_X + (SETTINGS_WIDTH - 12 * (int)strlen(label)) / 2, SETTINGS_Y, selected ? RED : BLACK);
 }
 
-/* The items' row's input. Its columns: 0 the items, 1 the settings (the only one where the menu leaves the items
-   out). 1 when the cursor is on the settings, and the press, if any, was taken. */
+/* The items' row's input. Its columns: 0 the items, 1 the settings. 1 when the cursor is on the settings, and the
+   press, if any, was taken.
+   Where the menu leaves the items out (the title's), the keys reach the settings only: up or down onto the row puts
+   the cursor there, and left and right don't move it. The mouse over the greyed items' box still puts the cursor on
+   the items, as the game's own hit test does (OptionMainHitTest): that is left to the game, and nothing of the
+   settings is lit for it. Left or right goes from there to the settings. */
 extern "C" int Port_OptionItemsRow(unsigned flags, unsigned char* column, unsigned char* choice, int* dirty)
 {
     unsigned char old = *column;
-    if (flags & OPTION_NO_ITEMS) *column = 1;
+    if (flags & OPTION_NO_ITEMS) {
+        /* (up or down pressed here: the keys have just brought the cursor to the row) */
+        if (IsButtonPressed(BUTTON_UP) || IsButtonPressed(BUTTON_DOWN)) *column = 1;
+        else if (!*column && (IsButtonPressed(BUTTON_LEFT) || IsButtonPressed(BUTTON_RIGHT))) { PlaySoundEffect(3); *column = 1; }
+    }
     else if (IsButtonPressed(BUTTON_LEFT) || IsButtonPressed(BUTTON_RIGHT)) { PlaySoundEffect(3); *column = !*column; }
     if (*column != old) *dirty = 1;
     if (!*column) return 0;

@@ -83,3 +83,12 @@ as the original has it unless it can go wrong.
   configuration; a pad that isn't XInput (its buttons come in its own order). On the machine this was written
   on Windows lists a joystick 1 ("Microsoft PC-joystick driver") with no pad known to be plugged in: if the
   cursor ever drifts by itself, that device is why, and `-nopad` turns the pad off.
+- The option menu's items' box where it is greyed (the title's; 2026-11-25). The mouse over it no longer lights
+  the settings' box: it is left to the game, which, as the original's code does, turns the greyed label red and,
+  on a click, opens the items' menu (empty there). Seen by a test's cursor and pictures at the title, with the
+  keys before and after. Not seen: the same row by mouse and keys in a scene and in a battle, where the items
+  are not greyed (that code was not changed).
+- The packages' build after its review (2026-11-25): the CI pipeline has still never run, and
+  `packaging/ci_python.ps1` (Python 3.12.10 for the Windows job) was not run, only read by PowerShell's parser.
+  The Windows package was built and used on Windows 11 with Python 3.10 and without Windows' C runtime in it;
+  it has not been started on a newly installed Windows 10 or 11, nor built with Python 3.12.

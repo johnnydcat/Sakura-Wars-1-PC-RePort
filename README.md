@@ -355,15 +355,38 @@ a second run downloads nothing):
 | clang-cl, lld-link, llvm-rc and clang's headers | LLVM 21.1.8's release (a 0.9 GB archive, of which these are taken) | [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20251216's build of LLVM 21.1.8 (LLVM's own Linux programs want a `libxml2.so.2`, which current distributions lack) | Apache 2.0 with LLVM exceptions |
 | ninja 1.13.2 | its release | its release | Apache 2.0 |
 | xwin 0.10.0 | its release | its release | MIT or Apache 2.0 |
-| Python and tkinter | the Python the script runs with, packed by PyInstaller 6.22.3 (installed into `build/package/venv-windows`) | [python-appimage](https://github.com/niess/python-appimage)'s Python 3.12 (manylinux2014) | PSF; PyInstaller's bootloader GPL with an exception for what it packs |
+| Python and tkinter | the Python the script runs with (python.org's), packed by PyInstaller 6.22.3. PyInstaller and what it needs are installed into `build/package/venv-windows` at the versions, and with the SHA-256, written in `packaging/requirements-windows.txt` | [python-appimage](https://github.com/niess/python-appimage)'s Python 3.12 (manylinux2014) | PSF; PyInstaller's bootloader GPL with an exception for what it packs. With the Windows Python comes Microsoft's Visual C++ runtime library: see below |
 | the frame | PyInstaller's one-file program | [appimagetool](https://github.com/AppImage/appimagetool) 1.9.1 and the AppImage runtime of 20251108 | MIT |
 
-Their licences go into the package (`toolchain/licenses`). Of this repository a package takes the files git has
+Their licences go into the package (`toolchain/licenses`; the Windows Python's as `licenses/Python-LICENSE.txt`).
+python-appimage keeps only its newest build of Python 3.12, under a tag that moves: when it builds again, the
+download named in `packaging/build_appimage.py` fails or is another file (the SHA-256 tells), and the script must
+be given the new build's name and SHA-256, or a kept copy of the old file (`build/package/dl` has it; the
+variable `SW1PORT_MIRROR` names a place, a URL, where copies of the downloads are looked for first).
+
+Of this repository a package takes the files git has
 under `game`, `port`, `compat`, `config`, `tools` and `third_party`, with `LICENSE` and this file, and
 `packaging/common.py` stops the build unless they are all source and text: no program, no picture, no icon,
 nothing with the size or the hash of the game's `ADVcore.exe`, nothing named as one of the game's files. Nothing
 of Microsoft's headers and libraries is fetched or packed: xwin downloads those on the player's computer, after
 the player has accepted Microsoft's licence (see [The packages](#the-packages)).
+
+One thing of Microsoft's is in the Windows package all the same, because Python is: `vcruntime140.dll` (and
+`vcruntime140_1.dll`, where that Python's files load it), the Visual C++ runtime library that python.org's Python is
+built with and brings. Python's own files load it, Windows 10 and 11 do not have it of themselves, and without
+it the installer would not start on a computer where no other program has installed it; so it is not left out.
+It is Microsoft's "Distributable Code". Python's licence, which the package carries, says on what terms it is
+passed on with Python (its "Additional Conditions for this Windows binary build": not to alter its notices, not
+to use Microsoft's marks, not to run it on other systems than Microsoft's, and the like, and that who gets it
+must agree to terms that protect it as Microsoft's own do), and says too that Python's own `.exe`, `.dll` and `.pyd` files have Microsoft's code linked
+into them. Microsoft lists the file under "Visual C++ Runtime Files" in its
+[Distributable Code for Visual Studio 2022](https://learn.microsoft.com/visualstudio/releases/2022/redistribution).
+Windows' own C runtime (`ucrtbase.dll` and the `api-ms-win-*.dll` names for it) is not in the package:
+PyInstaller packs a copy when it finds one beside some program on the `PATH` of the computer that builds, so
+`packaging/build_windows.py` leaves it out, and stops if another library of Microsoft's would get in. It is a
+part of Windows 10 and 11, which
+[use their own](https://learn.microsoft.com/cpp/windows/universal-crt-deployment) whatever a program brings; a
+Windows older than 10 needs it installed (Windows Update brings it). The AppImage holds nothing of Microsoft's.
 
 In the package, `tools/package_main.py` is what starts: the installer's windows, `tools/install.py`'s command
 line when there are arguments, and, in the Windows package, also the Python the build's steps run with (the
@@ -371,11 +394,21 @@ package's one program, called as `PROGRAM SCRIPT.py ...`). `tools/portbuild.py` 
 work folder, has xwin fetch Microsoft's files, copies
 the source there and runs `tools/configure.py --toolchain clang` and ninja.
 
-`.gitlab-ci.yml` runs both scripts and, for a tag, uploads the two packages to the project's package registry
-and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
-artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag). **The pipeline
-has not been run yet**: the two scripts were run by hand, on Windows 11 and on Ubuntu 26.04, and the file's
-syntax checked.
+`.gitlab-ci.yml` runs both scripts and, for a release's tag, uploads the two packages to the project's package
+registry and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
+artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag).
+
+A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`) **and is a protected tag**. So
+that not everyone who can push to the repository can publish a release, protect the tags in GitLab: in the
+project's Settings > Repository > Protected tags, add the pattern `v*` and allow only maintainers to create such
+tags. Until that is done no tag makes a release, and any other tag never does.
+
+What the pipeline runs with is named by version and checked: the two images (Docker's `python` for the AppImage
+and the upload, GitLab's `glab` for the release) by their digest; the Windows job's Python (3.12.10, python.org's
+installer) by the SHA-256 in `packaging/ci_python.ps1`; PyInstaller by `packaging/requirements-windows.txt`; what
+a package is made of by the SHA-256 in the scripts. **The pipeline has not been run yet**: the two scripts were
+run by hand, on Windows 11 (with Python 3.10) and on Ubuntu 26.04, and the file's syntax checked;
+`packaging/ci_python.ps1` has not been run.
 
 ## How it links
 
@@ -463,5 +496,6 @@ objects before the link:
 The port's own work is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`LICENSE`). `game/` is
 the decompilation's, MIT (`game/LICENSE`). pl_mpeg is MIT. The game itself is SEGA's and is not part of this
 repository, nor of the installer's packages; what those bring of others' is listed under
-[Packaging](#packaging), and Microsoft's headers and libraries, which a build on your computer downloads, stay
-Microsoft's, under the licence you accept for them.
+[Packaging](#packaging) (the Windows package's Python brings one library of Microsoft's, said there), and
+Microsoft's headers and libraries, which a build on your computer downloads, stay Microsoft's, under the licence
+you accept for them.
