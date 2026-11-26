@@ -35,8 +35,18 @@ extern "C" HANDLE WINAPI Port_CreateFileA(LPCSTR path, DWORD access, DWORD share
     if (creation == OPEN_EXISTING && !(access & GENERIC_WRITE) && PortEnglishPath(path, english, MAX_PATH)) {
         HANDLE file = CreateFileA(english, access, share, security, creation, flags, model);
         if (file != INVALID_HANDLE_VALUE) {
-            if (access) PortLog("english: %s\n", english);
-            return file;
+            /* An English message table ("SW1E": port/english.cpp) has the path of the game's table it goes with,
+               and is not a file of the game's format: the game reads its own, and the port the English beside it. */
+            char sign[4];
+            DWORD got = 0;
+            bool table = (access & GENERIC_READ) && !(flags & FILE_FLAG_OVERLAPPED) && ReadFile(file, sign, 4, &got, 0)
+                         && got == 4 && !memcmp(sign, "SW1E", 4);
+            if (!table) {
+                if (access & GENERIC_READ) SetFilePointer(file, 0, 0, FILE_BEGIN);
+                if (access) PortLog("english: %s\n", english);
+                return file;
+            }
+            CloseHandle(file);
         }
     }
     return CreateFileA(path, access, share, security, creation, flags, model);
