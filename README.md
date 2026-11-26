@@ -307,9 +307,12 @@ python tools/gamerun.py --seconds 40 --key 6:tab --shot 8:out/menu.png -- -debug
 
 `tools/sweep.py` starts every script and every battle in turn (`-scene`, `-stage`), muted, clicking through their
 messages, and lists the ones that crash, put a message box up, end, or leave the screen black, with a picture of
-each (`build/sweep`). The run of 2026-11-24: all 27 battles and 58 of the 59 scripts start and run; script 0107,
-started from nothing, asks for a picture and a tune the game doesn't have (`item100.spr`, `sm01m.wav`: numbers it
-makes from variables the story sets before it) and the game puts up its own missing-file box.
+each (`build/sweep`). The run of 2026-11-24: all 27 battles and 58 of the 59 scripts start and run; script 0107
+puts up the game's own missing-file box. That script is not part of the released game: it is a slide show of a
+trade-show mode (`cesaMode`, which only the debug menu sets), and it asks for pictures and a tune the game was
+never shipped with (`item100.spr` and fifteen more, `sm01m.wav`; the numbers are in the script). No script or
+table leads to it. A press before its first picture skips the whole show, as the game's own rule for this
+script has it, so it only shows the box when left alone, as the sweep leaves it for its first eight seconds.
 `docs/to-test.md` lists what still needs playing by hand.
 
 By default it runs the game in `build/run`: make that a folder with the game's data in it (links to your game's
@@ -432,8 +435,8 @@ objects before the link:
   Two of them are battle conditions called through a table (boss health): unmarked, a battle's win event
   started at once and the battle hung. `tools/void_check.py` finds them from the original program (`config/void_results.json`); each is marked
   `#pragma optimize("", off)` in the game's source. With that, `tools/sweep.py` gives the same result for both
-  builds: every script and battle starts and runs, but `0107` (the game's own missing-file message, a script
-  started without its story). The 39 places the compiler says a variable may be used unset (C4701 and C4703)
+  builds: every script and battle starts and runs, but `0107` (the game's own missing-file message, in a script
+  the released game never runs: see [Testing](#testing)). The 39 places the compiler says a variable may be used unset (C4701 and C4703)
   are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
   could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
 - **Game pads**: tried only with a test's pretended button presses, not yet with a pad in the hand.
