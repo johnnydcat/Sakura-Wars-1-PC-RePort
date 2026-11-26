@@ -30,6 +30,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import fetch_tools  # noqa: E402
 
+# python-appimage has no release that stays: its `python3.12` tag always holds the newest build of 3.12 only, and
+# an older one is removed from it. So this URL, and the SHA-256, hold until python-appimage builds again; then the
+# download fails (or is another file, which the SHA-256 tells), and either the three lines are changed to the new
+# build (and the AppImage tried again) or a kept copy of this file is used: build/package/dl has it after a build,
+# and SW1PORT_MIRROR (packaging/fetch_tools.py) names a place where copies are kept.
 PYTHON = ("python3.12.15-cp312-cp312-manylinux2014_x86_64.AppImage",
           "https://github.com/niess/python-appimage/releases/download/python3.12/python3.12.15-cp312-cp312-manylinux2014_x86_64.AppImage",
           "a6a9bf619a3e21c5623be144d8ac4e458e1a5b5c133b1cc99b142d6e71b82c76")
