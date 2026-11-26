@@ -22,6 +22,7 @@ Standard library only.
 import io
 import re
 import sys
+import textwrap
 import zipfile
 from pathlib import Path
 
@@ -29,9 +30,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import portbuild  # noqa: E402
 
 MS_HEADING = "Additional Conditions for this Windows binary build"
-MS_LIST = "https://learn.microsoft.com/visualstudio/releases/2022/redistribution"
+MS_TITLE = "Microsoft's runtime library"
+MS_LIST ="https://learn.microsoft.com/visualstudio/releases/2022/redistribution"
 # what a licence file's name has besides the name of the thing it is for
-NOT_THE_NAME = re.compile(r"(?i)[-._]*(licen[sc]e|copying)[-._]*|\.(txt|terms|md)$")
+ENDING = re.compile(r"(?i)\.(txt|terms|md)$")
+NOT_THE_NAME = re.compile(r"(?i)[-._]*(licen[sc]e|copying)[-._]*")
 RULE = re.compile(r"^[-=]{20,}\s*$")
 ASCII = {"\u00a9": "(c)", "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-",
          "\u00a0": " ", "\ufeff": ""}
@@ -40,7 +43,7 @@ ASCII = {"\u00a9": "(c)", "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d":
 def named(file: str, info: dict) -> str:
     """The thing a licence file is for, from the file's name ("LLVM-LICENSE.TXT": LLVM), with the version the
     package gives for it, if it gives one."""
-    name = " ".join(NOT_THE_NAME.sub(" ", file).split()) or file
+    name = " ".join(NOT_THE_NAME.sub(" ", ENDING.sub("", file)).split()) or file
     if name.lower() == "python":
         return f"Python {sys.version.split()[0]}"
     version = info.get(name.split()[0].lower())
@@ -49,9 +52,10 @@ def named(file: str, info: dict) -> str:
 
 def decode(data: bytes) -> str:
     try:
-        return data.decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
-        return data.decode("latin-1")
+        text = data.decode("latin-1")
+    return text.replace("\r\n", "\n")
 
 
 def carried() -> list[tuple[str, str, str]]:
@@ -93,7 +97,7 @@ def microsoft(texts: list[tuple[str, str, str]]) -> tuple[list[str], str, str] |
     package has no such file."""
     if not portbuild.FROZEN:
         return None
-    files = sorted(path.name for path in Path(sys._MEIPASS).glob("vcruntime*.dll"))
+    files = sorted(path.name.lower() for path in Path(sys._MEIPASS).glob("vcruntime*.dll"))
     if not files:
         return None
     for _, where, text in texts:
@@ -109,10 +113,10 @@ def microsoft_text(found: tuple[list[str], str, str]) -> str:
     files, where, conditions = found
     text = (f"Microsoft's Visual C++ runtime library: {', '.join(files)}\n\n"
             "This package holds " + ("this file" if len(files) == 1 else "these files") + " of Microsoft's. "
-            "The Python in the package (python.org's Python for\nWindows) is built with Microsoft's Visual C++ and "
-            "loads the library, so it comes with Python.\n"
-            "It is Microsoft's, not Python's and not the port's: Microsoft calls it \"Distributable Code\" and\n"
-            "lets it be passed on with a program under its terms for Visual C++ runtime files. Python's\n"
+            "The Python in the package (python.org's Python for Windows) is built with Microsoft's Visual C++ and "
+            "loads the library, so it comes with Python. "
+            "It is Microsoft's, not Python's and not the port's: Microsoft calls it \"Distributable Code\" and "
+            "lets it be passed on with a program under its terms for Visual C++ runtime files. Python's "
             "licence passes those terms on to everyone who gets this Python.\n\n"
             "By using this package you agree to those terms for Microsoft's code in it.\n\n")
     if conditions:
@@ -131,13 +135,13 @@ def sections() -> list[tuple[str, str]]:
     ms = microsoft(texts)
     lines = []
     if info is None:
-        lines += ["This runs from a checkout of the port's source. Nothing of others is bundled with it: the Python,",
-                  "the compiler and the other programs it uses are the ones installed on this computer, each under",
+        lines += ["This runs from a checkout of the port's source. Nothing of others is bundled with it: the Python, "
+                  "the compiler and the other programs it uses are the ones installed on this computer, each under "
                   "its own licence.", ""]
     else:
         kind = {"windows": "the Windows package", "appimage": "the AppImage"}.get(info.get("package"), "a package")
         lines += [f"Sakura Wars (PC) port: the installer {info.get('sw1port', '')} ({kind})", "",
-                  "This package carries programs and libraries of others. Each is under its own licence, and",
+                  "This package carries programs and libraries of others. Each is under its own licence, and "
                   "every licence's text is in the package:", ""]
         width = max((len(name) for name, _, _ in texts), default=0)
         lines += [f"  {name:<{width}}  {where}" for name, where, _ in texts]
@@ -145,8 +149,8 @@ def sections() -> list[tuple[str, str]]:
             lines.append("  (no licence text was found in this package: it is not whole)")
         lines.append("")
         if ms:
-            lines += [f"It also holds a runtime library of Microsoft's ({', '.join(ms[0])}), which comes with Python.",
-                      "By using this package you agree to Microsoft's terms for it: see \"Microsoft's runtime library\".", ""]
+            lines += [f"It also holds a runtime library of Microsoft's ({', '.join(ms[0])}), which comes with Python. "
+                      "By using this package you agree to Microsoft's terms for it: see \"" + MS_TITLE + "\".", ""]
         else:
             lines += ["It holds nothing of Microsoft's.", ""]
     if source:
@@ -157,12 +161,12 @@ def sections() -> list[tuple[str, str]]:
         width = max(len(what) for what, _ in rows)
         lines += [f"  {what:<{width}}  {where}" for what, where in rows]
         lines.append("")
-    lines += ["Not here, and in no package: the game, which is SEGA's and comes from your own copy; and Microsoft's",
-              "headers and libraries, which a build downloads from Microsoft once you have accepted Microsoft's",
+    lines += ["Not here, and in no package: the game, which is SEGA's and comes from your own copy; and Microsoft's "
+              "headers and libraries, which a build downloads from Microsoft once you have accepted Microsoft's "
               f"licence for them ({portbuild.LICENCE_URL})."]
     result = [("Overview", "\n".join(lines) + "\n")]
     if ms:
-        result.append(("Microsoft's runtime library", microsoft_text(ms)))
+        result.append((MS_TITLE, microsoft_text(ms)))
     result += [(name, f"{name}\n({where})\n\n{text.strip()}\n") for name, where, text in texts]
     result += [(what, f"{what}\n({where})\n\n{text.strip()}\n") for what, where, text in source]
     return result
@@ -176,11 +180,15 @@ def plain(text: str) -> str:
 
 
 def report() -> str:
-    """All of it as one text, for the command line."""
+    """All of it as one text, for the command line (the window folds its own lines; here the long ones of the
+    first parts, which are written as paragraphs, are folded)."""
     out = io.StringIO()
     for number, (title, text) in enumerate(sections()):
         if number:
             out.write("\n" + "=" * 100 + "\n")
+        if title in ("Overview", MS_TITLE):
+            text = "\n".join(textwrap.fill(line, 100) if len(line) > 100 and not line.startswith(" ") else line
+                             for line in text.split("\n"))
         out.write(text)
     return out.getvalue()
 
