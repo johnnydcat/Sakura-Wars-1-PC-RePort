@@ -24,7 +24,15 @@ It writes FOLDER (by default GAME\\ENGLISH), which the port reads when started w
     The first line
     the second line
 
-(a scene and a message number, `?` and `*` allowed in the scene; then the lines, up to the next `@`).
+(a scene and a message number, `?` and `*` allowed in the scene; then the lines, up to the next `@`). Or, for a
+line that is in several scenes, by its Japanese text as --report shows it after "PC:" (with its `$$`):
+
+    @= the Japanese line
+    The first line
+    the second line
+
+which is taken for every message with that text, whatever its scene and number; a `@SCENE NUMBER` entry goes
+before it. A line starting with `#` is a note.
 --report FILE writes what was matched how, line by line, with the text (keep it out of any repository: it is the
 game's text). --ids FILE lists the messages left in Japanese by scene and number, without text, and counts them
 by scene. --accept-changed takes the Saturn's English also where the PC's line has a word the Saturn's has not
@@ -342,13 +350,19 @@ def write_table(path, texts):
 
 
 def read_extra(paths):
-    """[(scene pattern, id, lines)] from the --extra files."""
+    """[(scene pattern, id, lines)] from the --extra files; an entry by its Japanese text has the pattern None and
+    the text, as it is compared, for its id."""
     out = []
     for path in paths:
         entry = None
         for raw in open(path, encoding="utf-8-sig"):
             line = raw.rstrip("\r\n")
-            if line.startswith("@"):
+            if line.startswith("@="):
+                if not normal(line[2:]):
+                    raise SystemExit("%s: an @= line is `@= THE JAPANESE LINE`, not %r" % (path, line))
+                entry = (None, normal(line[2:]), [])
+                out.append(entry)
+            elif line.startswith("@"):
                 parts = line[1:].split()
                 if len(parts) < 2 or not parts[1].isdigit():
                     raise SystemExit("%s: an @ line is `@SCENE NUMBER`, not %r" % (path, line))
@@ -367,6 +381,7 @@ def build_scenes(args, jp, en, stats, report, left):
     glyphs = learn_glyphs(scenes)
     matches, english, saturn = match_scenes(scenes, glyphs, args.accept_changed)
     extra = read_extra(args.extra or [])
+    by_text = {number: own for pattern, number, own in extra if pattern is None}
     wide = collections.Counter()
     for scene in scenes:
         texts = {}
@@ -374,7 +389,11 @@ def build_scenes(args, jp, en, stats, report, left):
             match = matches[scene.name, id]
             lines = None
             for pattern, number, own in extra:
-                if number == id and fnmatch.fnmatch(scene.name, pattern):
+                if pattern is not None and number == id and fnmatch.fnmatch(scene.name, pattern):
+                    lines, match = own, Match("extra")
+            if lines is None and by_text:
+                own = by_text.get(pc_text(scene.pc[id]))
+                if own is not None:
                     lines, match = own, Match("extra")
             if lines is None and match.how in TRANSLATED:
                 lines = english_lines(english[match.scene, match.id])

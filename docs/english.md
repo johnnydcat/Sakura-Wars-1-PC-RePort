@@ -79,7 +79,9 @@ order: for 1,301 of the 1,631 messages the line before and the line after are ma
 before and after in the same Saturn scene, and the next-best Saturn line with another English is far less like
 it. The lines where neither holds are the ones with a word replaced, above, and a few short ones.
 
-`--ids` gives the list of what is left by scene and number; `--extra` takes your own translation of them.
+`--ids` gives the list of what is left by scene and number; `--extra` takes your own translation of them. An
+`--extra` entry can name a scene and number, or the Japanese line itself (`@= the line`), which then covers every
+scene the line is in.
 
 ### Battles' and minigames' messages (`SAKURA2\MACRO\MnnMES.BIN`, 27 files, 3,765 messages)
 
