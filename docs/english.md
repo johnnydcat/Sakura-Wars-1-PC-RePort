@@ -156,9 +156,9 @@ The minigames' object files (`sakura3\od\mg_*.od`, read by `MgGetString`) have *
 has a table of up to 256 strings (474 in the sixteen files), and none has a Japanese character: they are the
 names of voice files (the card game's lines against each partner, and one voice in each other minigame), of
 a tune and of the partner's pictures (`file.spr,number`), and the lip timings of the voiced lines (letters
-`a i u e o n`, given to `MgStartTalk`). The partners' lines in the card game are voices without text, in the
-original too. The other minigames (the shooting, the slot machine, the cleaning, the swimming, the koi-koi menu) print
-no text either: what they show is pictures. On the Saturn their programs (`MINISHOT.BIN`, `MINISLOT.BIN`,
+`a i u e o n`, given to `MgStartTalk`). The other minigames (the shooting, the slot machine, the cleaning, the
+swimming, the koi-koi menu) have no Japanese string in their source and never call `MgPrintf`: the words they
+show can only be pictures. On the Saturn their programs (`MINISHOT.BIN`, `MINISLOT.BIN`,
 `MINISOJI.BIN`, `MINISWIM.BIN`) differ from the Japanese ones in a block of 6 to 9 KB that reads as pictures
 drawn again (runs of pixel values, not packed), in four blocks all the minigames' programs share, and, in
 `MINISHOT.BIN`, in three short texts of glyph numbers: nothing the PC has a string for, so
