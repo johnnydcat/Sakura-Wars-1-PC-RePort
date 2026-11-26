@@ -27,6 +27,8 @@ enum { LINE = 18, WIDTH = 10, CELL = 12 };   /* the English message font: a line
 
 struct Table {
     const void* game;      /* the game's table this one goes with */
+    char path[MAX_PATH];   /* the English table's file */
+    bool tried;            /* read, or found missing: not asked for again */
     unsigned char* data;
     unsigned size;
     unsigned count;
@@ -51,27 +53,33 @@ static unsigned char* ReadFile(const char* name, unsigned* size)
 
 extern "C" int Port_English(void) { return g_port.english; }
 
-/* The game has loaded a message table from `name` (a path in its folder): the English one that goes with it. */
+/* The game has loaded a message table from `name` (a path in its folder): the English one that goes with it is
+   remembered, and read when a message is first asked for in English. So the language can be changed in the
+   middle of a scene: its next message is in the other language. */
 extern "C" void Port_EnglishTable(const char* name, const void* table)
 {
-    if (!g_port.english || !table) return;
+    if (!table) return;
     Table* t = 0;
     for (int i = 0; i < 4; ++i) if (s_tables[i].game == table) t = &s_tables[i];
     if (!t) t = &s_tables[s_next++ & 3];
     free(t->data);
-    t->data = 0; t->count = 0; t->game = table;
-    char path[MAX_PATH];
-    wsprintfA(path, "ENGLISH\\%.200s", name);
-    for (char* end = path + lstrlenA(path); end > path && end[-1] == ' '; ) *--end = 0;
-    t->data = ReadFile(path, &t->size);
-    if (!t->data) { PortLog("English: no %s\n", path); return; }
+    t->data = 0; t->count = 0; t->game = table; t->tried = false;
+    wsprintfA(t->path, "ENGLISH\\%.200s", name);
+    for (char* end = t->path + lstrlenA(t->path); end > t->path && end[-1] == ' '; ) *--end = 0;
+}
+
+static void ReadTable(Table* t)
+{
+    t->tried = true;
+    t->data = ReadFile(t->path, &t->size);
+    if (!t->data) { PortLog("English: no %s\n", t->path); return; }
     if (t->size < 12 || memcmp(t->data, "SW1E", 4) || Long(t->data + 4) != 1 || Long(t->data + 8) > (t->size - 12) / 8) {
-        PortLog("English: %s is not an English table\n", path);
+        PortLog("English: %s is not an English table\n", t->path);
         free(t->data); t->data = 0;
         return;
     }
     t->count = Long(t->data + 8);
-    PortLog("English: %s, %u messages\n", path, t->count);
+    PortLog("English: %s, %u messages\n", t->path, t->count);
 }
 
 /* The English text of message `id` of the game's table, or 0. */
@@ -79,8 +87,10 @@ extern "C" const char* Port_EnglishMessage(const void* table, int id)
 {
     if (!g_port.english) return 0;
     for (int i = 0; i < 4; ++i) {
-        const Table* t = &s_tables[i];
-        if (t->game != table || !t->data) continue;
+        Table* t = &s_tables[i];
+        if (t->game != table) continue;
+        if (!t->tried) ReadTable(t);
+        if (!t->data) continue;
         unsigned low = 0, high = t->count;
         while (low < high) {
             unsigned middle = (low + high) / 2, number = Long(t->data + 12 + middle * 8);

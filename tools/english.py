@@ -2,7 +2,7 @@
 """Makes the port's English data from your own files: the PC game and the Saturn discs of the fan translation.
 
     python tools/english.py --pc GAME --saturn-jp DISCS --saturn-en DISCS [--out FOLDER] [--extra FILE ...]
-                            [--strings FILE ...] [--report FILE] [--ids FILE]
+                            [--strings FILE ...] [--report FILE] [--ids FILE] [--accept-changed]
 
 GAME is the PC game's folder (with MACRO, SAKURA2 ...). DISCS is a folder holding the Saturn version's disc images
 (the data track of each disc, `Track 01.iso`, looked for in its sub-folders), or one image: --saturn-jp the
@@ -26,7 +26,10 @@ It writes FOLDER (by default GAME\\ENGLISH), which the port reads when started w
 
 (a scene and a message number, `?` and `*` allowed in the scene; then the lines, up to the next `@`).
 --report FILE writes what was matched how, line by line, with the text (keep it out of any repository: it is the
-game's text). --ids FILE lists the messages left in Japanese by scene and number, without text.
+game's text). --ids FILE lists the messages left in Japanese by scene and number, without text, and counts them
+by scene. --accept-changed takes the Saturn's English also where the PC's line has a word the Saturn's has not
+(a name for a title, one thing for another): without it such a line stays Japanese, for its English would say the
+other word.
 
 Standard library only. This program holds none of the game's text or of the translation's.
 """
@@ -82,6 +85,18 @@ def glyph_key(font, glyph):
     return glyph
 
 
+def parsed(parse, data, what):
+    """A table's messages, or the end with a line saying which table is not one."""
+    try:
+        messages = parse(data)
+    except (struct.error, IndexError, ValueError):
+        messages = None
+    if not messages:
+        raise SystemExit("english.py: %s is not a message table of the kind expected there "
+                         "(are --saturn-jp and --saturn-en the right way round?)" % what)
+    return messages
+
+
 def read_scenes(pc_folder, jp, en):
     scenes = []
     macro = os.path.join(pc_folder, "MACRO")
@@ -90,12 +105,12 @@ def read_scenes(pc_folder, jp, en):
         if not upper.endswith("TBL.BIN") or len(upper) != 11 or upper[:4] in SKIPPED_SCENES:
             continue
         scene = Scene(upper[:4])
-        for m in parse_pc_table(open(os.path.join(macro, file), "rb").read()):
+        for m in parsed(parse_pc_table, open(os.path.join(macro, file), "rb").read(), os.path.join(macro, file)):
             scene.pc.setdefault(m.id, m)   # (the game takes the first of a number)
         table = "SAKURA1/%sTBL.BIN" % scene.name
         if jp.has(table) and en.has(table):
-            scene.jp = {m.id: m for m in parse_saturn_jp_table(jp.read(table))}
-            scene.en = {m.id: m for m in parse_saturn_en_table(en.read(table))}
+            scene.jp = {m.id: m for m in parsed(parse_saturn_jp_table, jp.read(table), "the Japanese discs' " + table)}
+            scene.en = {m.id: m for m in parsed(parse_saturn_en_table, en.read(table), "the translated discs' " + table)}
             scene.font = jp.read("SAKURA1/%sKNJ.BIN" % scene.name)
         scenes.append(scene)
     # the battles' and minigames' messages: the Saturn's Japanese and English tables are both glyph numbers there
@@ -160,7 +175,7 @@ class Match:
     __slots__ = ("how", "scene", "id", "ratio")
 
     def __init__(self, how, scene=None, id=None, ratio=1.0):
-        self.how = how        # "id", "text", "revised", "extra"; or untranslated: "part", "longer", "pc-only"
+        self.how = how        # "id", "text", "revised", "extra"; or untranslated: "changed", "part", "longer", "pc-only"
         self.scene = scene    # the Saturn scene and number the English is taken from
         self.id = id
         self.ratio = ratio
@@ -176,7 +191,29 @@ def similarity(a, b):
     return 2.0 * same / max(1, len(a) + len(b)), same / max(1, len(a)), same / max(1, len(b))
 
 
-def match_scenes(scenes, glyphs):
+def hard(text):
+    """How many characters of a piece of Japanese text carry a word: not hiragana (endings, particles, a word's
+    reading), punctuation, the long-vowel mark, nor the stand-in for a glyph not known."""
+    return sum(not ("\u3040" <= c <= "\u309f" or unicodedata.category(c)[0] in "PSZ" or c in "\u30fc~" + UNKNOWN) for c in text)
+
+
+def difference(pc, saturn):
+    """How a PC line differs from the Saturn line most like it:
+    "unknown"  only where the Saturn's glyph is not known (a character no other message gave): the same line
+    "reworded" the same words: endings, particles, punctuation, a word written in kana or with another character
+               (one for one), a word more or less
+    "changed"  a word was replaced by another (a name for a title, one thing for another): the Saturn's English
+               says the other word"""
+    codes = [c for c in difflib.SequenceMatcher(None, pc, saturn, autojunk=False).get_opcodes() if c[0] != "equal"]
+    if all(tag == "replace" and b - a == y - x and set(saturn[x:y]) == {UNKNOWN} for tag, a, b, x, y in codes):
+        return "unknown"
+    for tag, a, b, x, y in codes:
+        if tag == "replace" and hard(pc[a:b]) and hard(saturn[x:y]) and hard(pc[a:b]) + hard(saturn[x:y]) > 2:
+            return "changed"
+    return "reworded"
+
+
+def match_scenes(scenes, glyphs, accept_changed=False):
     """For every PC message, the Saturn message that is the same line. {(scene name, id): Match}"""
     saturn = {}                                  # (scene name, id) -> normal text
     by_text = collections.defaultdict(list)      # normal text -> [(scene name, id)]
@@ -246,7 +283,13 @@ def match_scenes(scenes, glyphs):
                     continue
                 place = nearest(scene.name, by_text[other])
                 if of_pc >= 0.8 and of_saturn >= 0.8:
-                    matches[here] = Match("revised", place[0], place[1], ratio)   # the same line, reworded
+                    kind = difference(text, other)
+                    if kind == "unknown":
+                        matches[here] = Match("id" if place == here else "text", place[0], place[1], ratio)
+                    elif kind == "changed" and not accept_changed:
+                        matches[here] = Match("changed", place[0], place[1], ratio)   # reworded, and a word replaced
+                    else:
+                        matches[here] = Match("revised", place[0], place[1], ratio)   # the same line, reworded
                 elif of_pc >= 0.9:
                     matches[here] = Match("part", place[0], place[1], ratio)      # a piece of a longer Saturn line
                 elif of_saturn >= 0.9:
@@ -322,7 +365,7 @@ def read_extra(paths):
 def build_scenes(args, jp, en, stats, report, left):
     scenes = read_scenes(args.pc, jp, en)
     glyphs = learn_glyphs(scenes)
-    matches, english, saturn = match_scenes(scenes, glyphs)
+    matches, english, saturn = match_scenes(scenes, glyphs, args.accept_changed)
     extra = read_extra(args.extra or [])
     wide = collections.Counter()
     for scene in scenes:
@@ -349,7 +392,7 @@ def build_scenes(args, jp, en, stats, report, left):
                 if match.scene:
                     report.write("  EN: %s\n" % english[match.scene, match.id].decode("cp1252", "replace").replace("\r", " / "))
             if lines is None:
-                left.append((scene.name, id, match.how))
+                left.append((scene.name, id, match.how, match.scene, match.id))
                 continue
             wide[min(len(lines), BOX_LINES + 1), max([len(line) for line in lines] or [0]) > BOX_COLUMNS] += 1
             texts[id] = game_text(lines)
@@ -364,6 +407,9 @@ def build_scenes(args, jp, en, stats, report, left):
 # The program's own strings
 
 DEBUG_SOURCES = ("text_0040D410.cpp",)   # the debug menu's: left as they are
+# a string given to one of these is not drawn: a trace, a sign compared with the text, another window's title
+NOT_DRAWN = ("Debug", "OutputDebug", "lstrcmp", "strcmp", "FindWindow")
+FONT_NAMES = (b"\x82\x6c\x82\x72 \x83\x53\x83\x56\x83\x62\x83\x4e",)   # "MS Gothic", as the game names it
 
 
 def unescape(literal):
@@ -400,6 +446,7 @@ def program_strings(source):
     """The Japanese string literals of the game's source (game/src), in their order: [(file, text)]."""
     import re
     literal = re.compile(rb'"((?:[^"\\\n]|\\.)*)"')
+    call = re.compile(rb"([A-Za-z_][A-Za-z0-9_:]*)\s*\((?:[^()]|\([^()]*\))*$")   # the call a place in a line is inside
     out, seen = [], set()
     for file in sorted(os.listdir(source)):
         if not file.endswith(".cpp") or file in DEBUG_SOURCES:
@@ -409,7 +456,10 @@ def program_strings(source):
                 continue
             for found in literal.finditer(line):
                 data = unescape(found.group(1))
-                if not any(c >= 0x80 for c in data) or data in seen:
+                if not any(c >= 0x80 for c in data) or data in seen or data in FONT_NAMES:
+                    continue
+                inside = call.search(line[:found.start()])
+                if inside and inside.group(1).decode("ascii").startswith(NOT_DRAWN):
                     continue
                 try:
                     text = data.decode("cp932")
@@ -495,12 +545,25 @@ def main():
     parser.add_argument("--out", help="where the English data goes (default: GAME\\ENGLISH)")
     parser.add_argument("--extra", action="append", help="a file of translations of your own")
     parser.add_argument("--strings", action="append", help="a STRINGS.TXT of your own to take English from")
+    parser.add_argument("--accept-changed", action="store_true",
+                        help="take the Saturn's English also for a line in which the PC replaced a word by another")
     parser.add_argument("--report", help="write every message's match here, with its text")
     parser.add_argument("--ids", help="list the messages left in Japanese here (scene, number, why)")
     args = parser.parse_args()
     if not args.out:
         args.out = os.path.join(args.pc, "ENGLISH")
-    jp, en = find_discs(args.saturn_jp), find_discs(args.saturn_en)
+    if not os.path.isdir(os.path.join(args.pc, "MACRO")):
+        raise SystemExit("english.py: %s is not the PC game's folder (it has no MACRO folder)" % args.pc)
+    for path in (args.extra or []) + (args.strings or []):
+        if not os.path.isfile(path):
+            raise SystemExit("english.py: %s: no such file" % path)
+    try:
+        jp, en = find_discs(args.saturn_jp), find_discs(args.saturn_en)
+    except (ValueError, OSError) as error:
+        raise SystemExit("english.py: %s" % error)
+    for discs, what, option in ((jp, "Japanese", "--saturn-jp"), (en, "translated", "--saturn-en")):
+        if not discs.names("SAKURA1"):
+            raise SystemExit("english.py: %s: no SAKURA1 folder on the %s Saturn discs given" % (option, what))
     stats = collections.Counter()
     left = []
     report = open(args.report, "w", encoding="utf-8") if args.report else None
@@ -509,7 +572,7 @@ def main():
 
     if report:
         report.close()
-    hows = ("id", "text", "revised", "extra", "part", "longer", "pc-only")
+    hows = ("id", "text", "revised", "extra", "changed", "part", "longer", "pc-only")
     log("Messages (PC), the story's by chapter and the battles' and minigames' (M): how each got its English")
     log("  %-10s %7s " % ("", "all") + " ".join("%8s" % how for how in hows))
     total = collections.Counter()
@@ -526,13 +589,24 @@ def main():
         + "; wider than the box: %d" % sum(c for (_, w), c in wide.items() if w))
     if args.ids:
         with open(args.ids, "w", encoding="ascii") as f:
-            f.write("# The PC's story messages the Saturn translation has no line for: scene, number, why\n"
-                    "# (part: a piece of a longer Saturn line; longer: a Saturn line with more added; pc-only: none like it)\n")
-            for scene, id, how in left:
-                f.write("%s %d %s\n" % (scene, id, how))
+            f.write("# The PC's messages the Saturn translation has no line for: scene, number, why, and the Saturn message\n"
+                    "# most like it (its scene and number), where there is one\n"
+                    "# (changed: a Saturn line with a word replaced; part: a piece of a longer Saturn line; longer: a Saturn\n"
+                    "# line with more added; pc-only: none like it)\n")
+            count = collections.Counter((scene, how) for scene, _, how, _, _ in left)
+            f.write("#\n# by scene:\n")
+            for scene in sorted({scene for scene, _ in count}):
+                f.write("#   %-5s %4d  %s\n" % (scene, sum(n for (s, _), n in count.items() if s == scene),
+                                                ", ".join("%s %d" % (how, n) for (s, how), n in sorted(count.items()) if s == scene)))
+            f.write("\n")
+            for scene, id, how, from_scene, from_id in left:
+                f.write("%s %d %s%s\n" % (scene, id, how, " %s %d" % (from_scene, from_id) if from_scene else ""))
     build_strings(args)
     log("written to %s" % args.out)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, UnicodeDecodeError) as error:   # (a file that can't be read or written, a text file not UTF-8)
+        raise SystemExit("english.py: %s" % error)

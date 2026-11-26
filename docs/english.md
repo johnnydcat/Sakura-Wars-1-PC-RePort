@@ -36,13 +36,14 @@ counterpart (leftovers that the game never reaches) and are left out.
 | How the English was found | Messages |
 |---|---|
 | the Saturn message of the same scene and number has the same Japanese text | 24,855 |
-| another Saturn message has the same Japanese text (another number, another scene, or a battle's) | 12,254 |
-| the nearest Saturn text is the same line reworded (at least 80% of each is in the other) | 1,621 |
-| **in English** | **38,730 (98.4%)** |
+| another Saturn message has the same Japanese text (another number, another scene, or a battle's) | 12,499 |
+| the nearest Saturn text is the same line reworded (see below) | 1,319 |
+| **in English** | **38,673 (98.3%)** |
+| the nearest Saturn text is the same line with a word replaced by another (see below) | 57 |
 | a piece of a longer Saturn line (the PC cut a line in two for its voices) | 270 |
 | a Saturn line with more added | 46 |
 | nothing like it on the Saturn | 312 |
-| **left in Japanese** | **628** (about 115 different texts) |
+| **left in Japanese** | **685** (about 140 different texts) |
 
 A message's number is *not* enough to match by: 27,678 PC messages have a Saturn message of their number, but
 for about 2,800 of them it is another line (items and their descriptions renumbered, lines moved), so every
@@ -50,9 +51,33 @@ match is by text.
 
 The block numbered 60000 and up: the PC adds it to every scene of chapters 8 to 10 (11,386 messages there, 1,758
 different texts; they are voiced on the PC). They are the Saturn's lines of those chapters under other numbers
-(10xxx and 5xxxx, in whichever scene has them): 9,337 are found with identical text and 1,550 reworded (the PC
-changed how Ogami is addressed, and small words); 499 stay Japanese, of which 299 have nothing like them on the
-Saturn (about 50 different texts: lines written for the PC version).
+(10xxx and 5xxxx, in whichever scene has them): 9,543 are found with identical text and 1,304 reworded; 539
+stay Japanese, of which 299 have nothing like them on the Saturn (about 50 different texts: lines written for
+the PC version) and 40 have a word replaced.
+
+### The reworded lines
+
+A PC line that no Saturn line equals is compared with the Saturn line most like it (the Saturn's Japanese text
+is its glyphs turned into the PC's characters: see the formats below). Where at least 80% of each is in the
+other, the two are taken for one line, and what differs decides:
+
+- **Only glyphs not known** (the Saturn line has a character that no shared message gave a PC character for, 62
+  pictures of 1,713): the same line. 246 messages; they are counted with the identical ones above.
+- **Reworded**: endings, particles, punctuation, a word written in kana or with another character of the same
+  place, a word more or less (the PC's text follows what the voices say). 1,328 messages with the battles',
+  222 different lines. They get the Saturn line's English.
+- **A word replaced by another**: a name where the Saturn has a title, a brooch for a pendant, "soon" for
+  "in the autumn", and one line used for three choices with another word in each. 57 messages, 20 different
+  lines. The Saturn's English says the other word, so these are **left in Japanese** and listed (`changed`);
+  `--accept-changed` takes the Saturn's English for them all the same, and `--extra` your own.
+
+Can such a match be checked inside the PC version? Mostly not. The Saturn line a reworded PC line goes back to
+is itself in the PC's text for only 92 of the 310 different pairs: for the others the PC has the reworded line
+*instead* of the Saturn's. The voices do not help either: the PC's reworded lines have voice numbers of their
+own (1,550 of 1,631 messages have a voice that no message matched by its text shares). What does hold is the
+order: for 1,301 of the 1,631 messages the line before and the line after are matched to the Saturn lines just
+before and after in the same Saturn scene, and the next-best Saturn line with another English is far less like
+it. The lines where neither holds are the ones with a word replaced, above, and a few short ones.
 
 `--ids` gives the list of what is left by scene and number; `--extra` takes your own translation of them.
 
@@ -64,16 +89,31 @@ changed); they are matched like the story's, all together.
 | | Messages |
 |---|---|
 | same file and number, same Japanese text | 3,422 |
-| the same Japanese text elsewhere | 314 |
-| the same line reworded | 10 |
+| the same Japanese text elsewhere | 315 |
+| the same line reworded | 9 |
 | **in English** | **3,746 (99.5%)** |
 | **left in Japanese** | **19** (9 of them in M13) |
 
 ### The program's own strings (menus, the save screens, the minigames' talk): a list to fill in
 
-The PC program has 610 Japanese strings in its source, 514 outside the debug menu: the option menu and its key
-names (about 170), the extras' titles (110), the save and load screens (48), the status words, and the talk of
-three minigames, which is in the program and not in a message table (about 200).
+The PC program has 610 Japanese strings in its source, 514 outside the debug menu, and 499 of those are drawn
+(the others are traces, signs the text is compared with, a window's title and the font's name). Where they are:
+
+| Where (the game's source file) | Strings |
+|---|---|
+| the option menu, with the keys' and the pad's names (`text_00437650.cpp`) | 127 |
+| the extras: the scenes' and movies' titles, "insert disc" (`text_00430EC0.cpp`) | 85 |
+| the save menu (`text_004172F0.cpp`) | 45 |
+| the trust panel: the names, the words for a change (`text_0043E090.cpp`) | 28 |
+| the title's menu (`text_00434C30.cpp`) | 7 |
+| the eye-catch's menu: save, the members, go on (`text_00421090.cpp`) | 3 |
+| the errors' boxes: DirectX, a file missing, not installed, already running | 5 |
+| the lost children minigame's talk (`text_00450F80.cpp`) | 87 |
+| the card game's talk (`text_00453680.cpp`) | 69 |
+| the cooking minigame's talk (`text_00459600.cpp`) | 41 |
+| elsewhere | 2 |
+
+The three minigames' talk is in the program and not in a message table.
 
 The Saturn translation has **no text** to take most of them from. The Saturn program does not hold these strings
 as Shift-JIS (one of 495 is found in its files), and the translated program files hold next to no English
@@ -81,7 +121,7 @@ text: `SAKURA` 1 new string, `SLG.BIN` and `0SLG.BIN` none, each `WKLnn.BIN` 6 o
 tiles, redrawn. Only two minigames have English strings in their programs (`MINICOOK.BIN` 98, `HANAMAIN.BIN` 49),
 in a text encoding of their own on the Japanese side that was not worked out.
 
-So for these the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 514 strings with an empty English
+So for these the tool writes a list, `ENGLISH\STRINGS.TXT`: every one of the 499 strings with an empty English
 to fill in. The port draws any text that is exactly one of them as its English (but a string of a single character: messages are drawn a character at a time, and one still in Japanese would be caught). What is filled in is kept when
 the tool runs again, and `--strings FILE` takes English from another file of the format:
 
@@ -163,13 +203,22 @@ because the game takes its text two bytes at a time.
 ## In the port
 
 `port/english.cpp` (tables, fonts, drawing, the strings) and the text functions of `port/win.cpp`, which ask it
-for the English of each text they are given. The game's source has
+for the English of each text they are given. A table is read when its first message is asked for in English,
+so the language can be changed in the middle of a scene (the settings page): the next message is in the other
+language. An English table has the path of the game's table it goes with; the files of the `ENGLISH` folder
+that stand in for the game's own (`docs/english-assets.md`) leave it out by its first bytes, `SW1E`: the game
+reads its own table. The game's source has
 six lines for it, each marked `PORT:`: the two places a message table is loaded and the one a message is found
 (`text_00424140.cpp`), the font of a message's characters (`text_00401000.cpp`), and a choice's text and font
 (`text_00422800.cpp`, `text_0041B880.cpp`). Without `-english` each of them does what it did.
 
 ## What is left in Japanese
 
-`docs/english-untranslated.txt` lists the 647 messages without English by scene (or battle file) and number,
-with the reason (`part`, `longer`, `pc-only`, as in the tables above); it is what `--ids` writes. Their text is
+`docs/english-untranslated.txt` lists the 704 messages without English by scene (or battle file) and number,
+with the reason (`changed`, `part`, `longer`, `pc-only`, as in the tables above) and the Saturn message most
+like each, and counts them by scene; it is what `--ids` writes. Most are one line in several scenes: the 60000
+block is the same in every scene of a chapter, so chapter 8's 35 lines are 247 messages in its seven scenes,
+chapter 9's 35 are 200 in six, chapter 10's 24 are 96 in four; the items' texts (20, cut from longer Saturn
+lines) are in six scenes, 0202 to 0206 and 0301. Chapter 1 has 19 (the trial's scenes 0108 and 0109), the
+battles and minigames 19, 9 of them in M13. Their text is
 in your own `--report`. `--extra` takes translations for them.
