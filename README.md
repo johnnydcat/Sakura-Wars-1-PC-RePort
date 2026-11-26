@@ -111,7 +111,7 @@ Windows) and without the registry, and builds the port's program if it isn't bui
 
 The [releases](https://gitlab.com/johnny-d-cat-group/sakura-wars-1-pc-port/-/releases) have the installer as one
 program for Windows (`sw1port-setup-VERSION-windows-x64.exe`) and as an AppImage for Linux
-(`sw1port-setup-VERSION-x86_64.AppImage`: make it executable and run it), each about 60 MB. Neither needs Python, Visual Studio or
+(`sw1port-setup-VERSION-x86_64.AppImage`: make it executable and run it), each between 60 and 70 MB. Neither needs Python, Visual Studio or
 anything else installed, and neither holds a file of the game's, the port's program included: the installer
 builds that on your computer, from the source it brings and your own `ADVcore.exe`. What that takes:
 
@@ -130,7 +130,8 @@ builds that on your computer, from the source it brings and your own `ADVcore.ex
 
 The program built is the clang build of [What isn't done](#what-isnt-done): the game's files unoptimised.
 On Linux it is the same Windows program, played with Wine (see [Linux](#linux)). The AppImage wants a Linux with
-glibc 2.34 and GCC 12's libstdc++ or newer (Ubuntu 22.04, Debian 12: what the compiler in it needs) and
+glibc 2.34 and GCC 12's libstdc++ or newer (Ubuntu 22.04, Debian 12: what the compiler in it needs; its Python
+needs glibc 2.17 only, and brings its own Tcl/Tk) and
 FUSE to start; without FUSE,
 `./sw1port-setup-*.AppImage --appimage-extract-and-run`. The Windows program is not signed, so Windows may ask
 before it runs it. Both take `tools/install.py`'s command line as well
@@ -334,14 +335,15 @@ a second run downloads nothing):
 | clang-cl, lld-link, llvm-rc and clang's headers | LLVM 21.1.8's release (a 0.9 GB archive, of which these are taken) | [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20251216's build of LLVM 21.1.8 (LLVM's own Linux programs want a `libxml2.so.2`, which current distributions lack) | Apache 2.0 with LLVM exceptions |
 | ninja 1.13.2 | its release | its release | Apache 2.0 |
 | xwin 0.10.0 | its release | its release | MIT or Apache 2.0 |
-| Python and tkinter | the Python the script runs with (python.org's), packed by PyInstaller 6.22.3. PyInstaller and what it needs are installed into `build/package/venv-windows` at the versions, and with the SHA-256, written in `packaging/requirements-windows.txt` | [python-appimage](https://github.com/niess/python-appimage)'s Python 3.12 (manylinux2014) | PSF; PyInstaller's bootloader GPL with an exception for what it packs. With the Windows Python comes Microsoft's Visual C++ runtime library: see below |
+| Python and tkinter | the Python the script runs with (python.org's), packed by PyInstaller 6.22.3. PyInstaller and what it needs are installed into `build/package/venv-windows` at the versions, and with the SHA-256, written in `packaging/requirements-windows.txt` | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)'s release 20261110: Python 3.12.16 with Tcl/Tk 9.0.4 and the other libraries it uses linked into it (`install_only_stripped`, for glibc 2.17 or newer) | PSF; for the AppImage's Python also Tcl/Tk's, OpenSSL's and the other linked libraries' own; PyInstaller's bootloader GPL with an exception for what it packs. With the Windows Python comes Microsoft's Visual C++ runtime library: see below |
 | the frame | PyInstaller's one-file program | [appimagetool](https://github.com/AppImage/appimagetool) 1.9.1 and the AppImage runtime of 20251108 | MIT |
 
-Their licences go into the package (`toolchain/licenses`; the Windows Python's as `licenses/Python-LICENSE.txt`).
-python-appimage keeps only its newest build of Python 3.12, under a tag that moves: when it builds again, the
-download named in `packaging/build_appimage.py` fails or is another file (the SHA-256 tells), and the script must
-be given the new build's name and SHA-256, or a kept copy of the old file (`build/package/dl` has it; the
-variable `SW1PORT_MIRROR` names a place, a URL, where copies of the downloads are looked for first).
+Their licences go into the package (`toolchain/licenses`; Python's as `licenses/Python-LICENSE.txt`, and in the
+AppImage, beside it, those of what is linked into its Python: python-build-standalone's `LICENSE.*.txt` files of
+that release, and Tk's).
+Every one of these is a release its project keeps, named by its version or date. The variable `SW1PORT_MIRROR`
+may name a place, a URL, where copies of the downloads are looked for first (`build/package/dl` has them after a
+build): for building where the projects' pages can't be reached.
 
 Of this repository a package takes the files git has
 under `game`, `port`, `compat`, `config`, `tools` and `third_party`, with `LICENSE` and this file, and

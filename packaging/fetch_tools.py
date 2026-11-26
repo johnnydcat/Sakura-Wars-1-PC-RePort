@@ -24,8 +24,8 @@ Every download is checked against the SHA-256 written here (the ones the project
 
 SW1PORT_MIRROR may name a place (a URL ending in a folder) where copies of the downloads are kept under the names
 they have in --downloads: a file is asked for there first, and from its project if it isn't there. It is checked
-against the same SHA-256 wherever it comes from. This is for the files a project does not keep for good (see
-PYTHON in packaging/build_appimage.py).
+against the same SHA-256 wherever it comes from. The releases named here are ones their projects keep; this is for
+building where those can't be reached, or should one be removed after all.
 Standard library only.
 """
 import argparse
