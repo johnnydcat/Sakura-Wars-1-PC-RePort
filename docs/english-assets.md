@@ -62,10 +62,13 @@ of kind 0). No file came out with a pixel changed.
 ## The set to redraw (`tools/english_set.py`)
 
     python tools/english_set.py GAME OUT --saturn-jp ORIGINAL_DISC1.iso --saturn-en TRANSLATED_DISC1.iso
+                                [--saturn-jp2 ORIGINAL_DISC2.iso --saturn-en2 TRANSLATED_DISC2.iso]
 
-writes `OUT\pc\<path>\NAME.png` and `.json` for the 143 files found to have text (by looking at every picture of
-the folders with screens and menus: the list, with what each is, is in the tool), the Saturn game's version where
-this tool can draw it, `index.csv` and `index.html`. Then:
+writes `OUT\pc\<path>\NAME.png` and `.json` for the 143 files found to have text (1,404 pictures; found by looking
+at every picture of the folders with screens and menus: the list, with what each is, is in the tool), the Saturn
+game's pictures that go with them (`OUT\saturn_en`, `OUT\saturn_jp`: see below), `index.csv` and `index.html`,
+which have for each PC file its Saturn pictures or the reason there is none. With both discs of the Saturn game,
+86 of the 143 files have a reference (2026-11-26). Then:
 
 1. edit the PNGs (any editor; keep the size; RGBA; see the rules at the top of `index.html`);
 2. `python tools/spr.py build OUT\pc GAME\ENGLISH`;
@@ -95,8 +98,30 @@ the audio track), and the translation's image has that track's sound where the e
 
 Pictures worked out: the full-screen ones (`TITLEn.BIN`, `LOAD.BIN`): 256 colours of 15 bits (blue highest), at
 0x200 a map of 40x28 cells (32 bits: twice the cell's number), from 0x1380 the cells, 8x8, a byte a pixel.
-`BGnnnn.BIN` is a 0x200-byte header and bytes of pixels without a palette of its own. The others (sprite sheets
-inside `.DAT` and program files) are not worked out.
+The others are drawn by `tools/saturn_pic.py` (`set`, which `english_set.py` calls; `streams` and `probe` to look
+into a file), in greys but for the ones that have their colours with them:
+
+- The programs and the `.DAT` files pack their pictures with one routine (the one the minigames' fonts are packed
+  with). `ICATALL.DAT` and `OMALL.DAT` are packed pieces, each from a multiple of 0x800; `LOADBGR.DAT` is one: the
+  loading screen, 320x224 at 16 bits a pixel.
+- `LOGO.SH2`: seven caution screens and two staff screens (a piece of 8x8 cells of 4 bits a pixel, then a piece of
+  40x28 32-bit cell numbers), the title menu's words (16x16 glyphs of 4 bits), the playbill window (208 wide, 8
+  bits). `SAKURA`: two window frames (224 and 112 wide, 4 bits) and the system menu's and options' words (glyphs).
+  `ICATALL.DAT`: the trust display's plates (144 wide, 8 bits) and words, the eye-catch menu's words. Of
+  `OMALL.DAT` the translation changed two fonts only.
+- The battles (`WKLnn.BIN`, `FACEnn.BIN`): sheets with a table (a count; 16 bytes a picture: width, height, 4 for 8
+  bits a pixel or 0 for 4, a colour number, place, size), most as they are, the units' and special attacks' names
+  packed, a set a battle. The changed ones are drawn once each: `battle_panels`, `battle_names`.
+- The minigames (`MINI*.BIN`, `HANAMAIN.BIN`): rows of 4 bits a pixel with no table found; each run of bytes the
+  translation changed is drawn at the width that fits its rows best. The words can be read; parts come out cut,
+  sheared or as noise.
+- The endings' `xx_CG.BIN`: blocks of 256 colours, cell numbers and 8x8 cells of 8 bits; the translation changed
+  one small block (`ending_text`).
+
+Not worked out: `BG1211..1213.BIN` (8x8 cells of 8 bits from 0x40, the writing can be seen in them, but neither
+their order on the screen nor their colours are in the file); the labels' part of `TMAPSP.BIN` and `FUKAGAWA.BIN`;
+the packed strips of pictures of several widths that have no table (`SAKURA` at 0x5AE38 and 0x5E190, `LOGO.SH2` at
+0x25410: the logo's pieces and the other frames are probably there).
 
 ### Movies
 
@@ -108,8 +133,10 @@ subtitle found).
 
 The PC's movies are the same ones, in the same order and at the same lengths within a few tenths of a second:
 disc 1's Nth is `MOVIE0NN.MPG`, disc 2's `MOVIE1NN.MPG` (576x288 MPEG-1 at 23.976 or 30 frames a second; the PC
-has no `MOVIE022`, and `MOVIE119`, `MOVIE120` and `REDLOGO` are its own). So the Saturn's times can be used as
-they are.
+has no `MOVIE022`, and `MOVIE119`, `MOVIE120` and `REDLOGO` are its own). The 32 subtitled ones were compared
+frame by frame with the PC's (the brightness of an 18x6 grid, the PC's decoded with pl_mpeg; first, middle and last
+third of each): the PC's times are the Saturn's within 0.15 s, most within 0.03, with no drift. So the Saturn's
+times are used as they are.
 
 `saturn_film.py subtitles ORIGINAL.iso TRANSLATED.iso OUT [--first 100]` decodes each changed movie from both
 discs (brightness only), finds the frames where the translated one has text the original hasn't, and writes for
@@ -118,7 +145,18 @@ each movie `MOVIEnnn.csv` (cue, start, end), `MOVIEnnn_NN.png` (each cue's part 
 joins them. The finder also takes some changes of picture for text and cuts a subtitle in two where the scene
 changes under it: a cue left empty in the `.txt` is dropped, and `N-M` joins cues. In the `.txt` a number is a
 cue's only at the start or after an empty line, as in SubRip: type the text on the lines right under the number,
-and a line of the text that is only a number (`1920`) stays text.
+and a line of the text that is only a number (`1920`) stays text. `@48.0-51.3` as the number line is a subtitle
+timed by hand, in seconds; the `.srt` is written in the order of the times.
+
+After the comparison the finder goes through the translated movie again for each cue's whole time (the frames
+whose pixels, at the places of the cue's text, are the cue's), up to the cues before and after it. It is still not
+complete: it loses a text over a bright picture that moves fast (the two movies' frames are not the same ones one
+for one there, and everything differs), and over a still picture it can take lines that follow each other for one
+cue. Found so and timed by hand: the opening song's second half and five lines of `MOVIE109`.
+
+State (2026-11-26): the cues of all 32 movies are typed (outside the repository) and 29 `.srt` files made (for
+three movies no subtitle was found in the cues); two were checked on screen with the port, every sample showing
+the subtitle expected at its time (samples 0.5 s and 1 s apart). No picture is redrawn yet.
 
 Given something that is not what they read (a folder that is not the game's, a file that is not a disc image or
 is cut short, a file that is not there), the four tools end with one line that names it and says what was
