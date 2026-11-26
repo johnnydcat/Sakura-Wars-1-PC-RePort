@@ -101,10 +101,13 @@ as the original has it unless it can go wrong.
   from a folder (the AppImage's under xvfb and once more on WSLg's display); the Licenses window and
   `--licenses`; the game the Windows package installed started to its title menu; without Microsoft's licence
   accepted both stop before anything is fetched; the xwin they carry runs. Still for a person:
-  - **The download of Microsoft's headers and libraries.** No test accepts Microsoft's licence, so none of these
-    ran it. Tick the box on the Build page (or give `--accept-ms-license`) with an empty work folder, and see the
-    350 MB arrive and the build go on; break the connection once and install again, to see it go on from where
-    it stopped.
+  - **The download of Microsoft's headers and libraries.** By hand on 2026-11-26 (Windows package, licence
+    ticked, empty work folder): about 30 minutes; the connection broken for a few seconds stopped it with an
+    error once it came back; Back and Install again downloaded what was missing and the install finished. Since
+    then the installer starts xwin again by itself, up to four times, 20, 40 and 60 seconds apart, and only then
+    says it failed (tried with a stand-in for xwin that fails, no download; Cancel ends the wait at once). Not
+    seen: the new retries with a connection really broken, and how much of a second attempt is fetched again
+    (xwin keeps the packages that arrived whole; one cut off midway is fetched from its start).
   - **A build of the Windows package on Windows 10.** The package's program has no console, and every compiler
     it started got a console of its own: on Windows 11 with Windows Terminal as the default terminal, some 550
     consoles in two and a half minutes, until the computer came near the end of its memory. The compiler is now

@@ -289,6 +289,9 @@ def sdk_default() -> Path:
     return work_dir() / "sdk"
 
 
+SDK_ATTEMPTS = 4   # (xwin started this many times at most, if the connection goes)
+
+
 def fetch_sdk(xwin: str | None, ui, log, accepted: bool) -> Path:
     """Has xwin download Microsoft's headers and libraries into the work folder; the folder."""
     if not accepted:
@@ -303,7 +306,7 @@ def fetch_sdk(xwin: str | None, ui, log, accepted: bool) -> Path:
     shutil.rmtree(partial, ignore_errors=True)
     shutil.rmtree(final, ignore_errors=True)
     ui.phase("Downloading and unpacking Microsoft's headers and libraries (from Microsoft, with xwin)")
-    command = [xwin, "--accept-license", "--arch", "x86", "--cache-dir", cache, "--http-retry", "3", "--timeout", "3600s",
+    command = [xwin, "--accept-license", "--arch", "x86", "--cache-dir", cache, "--http-retry", "5", "--timeout", "3600s",
                "splat", "--output", partial]
     if os.name == "nt":
         command.append("--disable-symlinks")   # (they mend the names' case, which Windows doesn't mind)
@@ -313,8 +316,21 @@ def fetch_sdk(xwin: str | None, ui, log, accepted: bool) -> Path:
         while not ended.wait(1.0):
             ui.progress(min(folder_size(cache / "dl"), SDK_DOWNLOAD * 99 // 100), SDK_DOWNLOAD)
     threading.Thread(target=measure, daemon=True).start()
+    # A connection lost for a while makes xwin stop: it is started again, a few times, a little later each time.
+    # What has arrived whole is kept in its cache and not fetched again (a package cut off midway is).
     try:
-        code, last = run(command, work, environment(None), ui, log)
+        for attempt in range(SDK_ATTEMPTS):
+            if attempt:
+                wait = 20 * attempt
+                ui.say(f"The download stopped (is the connection there?). Trying again in {wait} seconds: what "
+                       f"has arrived is kept ({attempt + 1} of {SDK_ATTEMPTS}).")
+                cancel = getattr(ui, "cancel", None)   # (a press of Cancel ends the wait at once)
+                if cancel.wait(wait) if cancel is not None else time.sleep(wait):
+                    raise Stopped
+                shutil.rmtree(partial, ignore_errors=True)
+            code, last = run(command, work, environment(None), ui, log)
+            if not code and not sdk_lacks(partial):
+                break
     finally:
         ended.set()
     if code or sdk_lacks(partial):
