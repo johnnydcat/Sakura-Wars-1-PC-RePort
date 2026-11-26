@@ -3,14 +3,18 @@
 in it, as a PNG with its sidecar (tools/spr.py), the Saturn game's version of the same picture where it is known
 (Japanese, and the English translation's), and an index.
 
-    python tools/english_set.py GAME_FOLDER OUT_FOLDER [--saturn-jp DISC1.iso --saturn-en DISC1.iso] [--keep]
+    python tools/english_set.py GAME_FOLDER OUT_FOLDER [--saturn-jp DISC1.iso --saturn-en DISC1.iso]
+                                [--saturn-jp2 DISC2.iso --saturn-en2 DISC2.iso] [--keep]
 
 OUT_FOLDER gets:
 
     pc\\<the file's path in the game>\\NAME.png, NAME.json (and NAME.guide.png for a sheet of several pictures)
-    saturn_jp\\..., saturn_en\\...     the Saturn pictures this tool can draw (the full-screen ones: the chapters'
-                                       title cards and the loading screen)
-    index.csv, index.html              each PC file, what it is, its Saturn counterpart, what an edit must keep
+    saturn_jp\\..., saturn_en\\...     the Saturn pictures that can be drawn: the full screens (the chapters' title
+                                       cards, the loading screen) here, the others by tools/saturn_pic.py (the
+                                       cautions, the staff screens, the menus' words, the playbill, the trust
+                                       plates, the battles' names and panels, the minigames' words)
+    index.csv, index.html              each PC file, what it is, its Saturn counterpart (or why there is none),
+                                       what an edit must keep
 
 A PNG already there is left alone unless it is still the original's (so the set can be made again without losing
 work); --keep leaves every existing PNG alone. The pictures are the game's: OUT_FOLDER must be outside any
@@ -32,72 +36,115 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import saturn_iso               # noqa: E402
+import saturn_pic               # noqa: E402
 import spr                      # noqa: E402
 
-# (folder, names, what it is, the Saturn disc's file that holds its counterpart, sure/look)
+# (folder, names, what it is, the Saturn disc's file that holds its counterpart, sure/look,
+#  the Saturn pictures drawn beside it (tools/saturn_pic.py's names; "{game}": the minigame's own),
+#  why there is none, or what to know about the ones there are)
 T, L = "sure", "look"
+NOT_CHANGED = "the translation changed no picture that goes with this one (nothing to show beside it)"
+FONT = "the Saturn game writes this with its font, not with a picture: the words are in the message text"
+GUESSED = ("the minigame's program, where the translation changed it, drawn at guessed widths: the menu's words every "
+           "minigame has, the timers' units, the game's name and the words of its own pictures can be read; a text the "
+           "Saturn writes with the minigame's font (the explanations) shows as that font's letters; parts are cut, "
+           "sheared or noise")
+BATTLE = "every battle's set, each picture once (from all the WKLnn.BIN of the discs given)"
 ASSETS = [
-    ("SAKURA1/TITLE", [f"TITLE{n}" for n in range(1, 11)], "chapter title card", "SAKURA1/TITLE{n}.BIN", T),
-    ("SAKURA1/SYSTEM", ["TITLE"], "title screen: logo pieces, menu entries, copyright line", "SAKURA (program) / SAKURA1/LOGO.SH2", T),
-    ("SAKURA1/SYSTEM", ["TL_ROGO0"], "title screen: the logo", "SAKURA1/LOGO.SH2", T),
-    ("SAKURA1/SYSTEM", ["MINISAKU"], "small logo screen", "", T),
-    ("SAKURA1/SYSTEM", ["NOWLOAD"], "\"now loading\" screen", "SAKURA1/LOAD.BIN, SAKURA1/LOADBGR.DAT", T),
-    ("SAKURA1/SYSTEM", ["CAUTION"], "caution marks", "", T),
-    ("SAKURA1/SYSTEM", ["MSTAFF"], "staff credits shown with the opening", "", T),
-    ("SAKURA1/SYSTEM", ["KARAOKE"], "the opening song's karaoke lines", "(drawn into the movie on the Saturn translation)", T),
-    ("SAKURA1/SYSTEM", ["OPTION"], "options and key configuration: frames and labels", "SAKURA (program)", T),
-    ("SAKURA1/SYSTEM", ["SISTEM"], "system menu (save, load, options): frames, buttons, labels", "SAKURA (program)", T),
-    ("SAKURA1/SYSTEM", ["SIS_ICON"], "system menu's icons", "", L),
-    ("SAKURA1/SYSTEM", ["OP_WIN"], "the playbill window (programme)", "SAKURA1/OMALL.DAT", T),
-    ("SAKURA1/SYSTEM", ["OMKMOV_W", "OMKSND_W"], "extras: movie and sound lists' windows", "SAKURA1/OMALL.DAT", T),
-    ("SAKURA1/SYSTEM", ["BURO_W"], "bromide album window (tabs)", "", T),
-    ("SAKURA1/SYSTEM", ["TUIKA_W", "EXIT_W"], "small windows (added item, exit)", "", L),
-    ("SAKURA1/SYSTEM", ["JYOUKI"], "steam gauge pieces", "", L),
-    ("SAKURA1/ICATCH", ["IC01"], "eye-catch stamp", "SAKURA1/ICATALL.DAT", T),
+    ("SAKURA1/TITLE", [f"TITLE{n}" for n in range(1, 11)], "chapter title card", "SAKURA1/TITLE{n}.BIN", T, [], ""),
+    ("SAKURA1/SYSTEM", ["TITLE"], "title screen: logo pieces, menu entries, copyright line", "SAKURA1/LOGO.SH2", T,
+     ["title_menu"], "the menu's words only; the logo's pieces are in a packed strip of pictures of several widths "
+     "(LOGO.SH2 at 0x25410) that has no table this tool reads"),
+    ("SAKURA1/SYSTEM", ["TL_ROGO0"], "title screen: the logo", "SAKURA1/LOGO.SH2", T, [],
+     "in LOGO.SH2's packed strip of pictures of several widths (at 0x25410), which has no table this tool reads: not drawn"),
+    ("SAKURA1/SYSTEM", ["MINISAKU"], "small logo screen", "SAKURA1/LOGO.SH2", T, ["staff2"], ""),
+    ("SAKURA1/SYSTEM", ["NOWLOAD"], "\"now loading\" screen", "SAKURA1/LOAD.BIN, SAKURA1/LOADBGR.DAT", T, ["loading"], ""),
+    ("SAKURA1/SYSTEM", ["CAUTION"], "caution marks", "SAKURA1/LOGO.SH2", T, [f"caution{n}" for n in range(1, 8)],
+     "the Saturn's seven cautions are about its memory and discs: the frame and the layout are the same, the words are others"),
+    ("SAKURA1/SYSTEM", ["MSTAFF"], "staff credits shown with the opening", "SAKURA1/LOGO.SH2", T, ["staff1", "staff2"], ""),
+    ("SAKURA1/SYSTEM", ["KARAOKE"], "the opening song's karaoke lines", "SAKURA4 (the movies)", T, [],
+     "drawn into the opening movie by the translation: see the subtitles of MOVIE000 (tools/saturn_film.py)"),
+    ("SAKURA1/SYSTEM", ["OPTION"], "options and key configuration: frames and labels", "SAKURA (program)", T,
+     ["system_words"], "the Saturn writes these labels with glyphs: the words, not a picture of the window"),
+    ("SAKURA1/SYSTEM", ["SISTEM"], "system menu (save, load, options): frames, buttons, labels", "SAKURA (program)", T,
+     ["system_windows", "system_words"], "two of the frames and the words (glyphs); the other frames are in a packed "
+     "strip of pictures of several widths (SAKURA at 0x5AE38) that has no table this tool reads"),
+    ("SAKURA1/SYSTEM", ["SIS_ICON"], "system menu's icons", "", L, [], NOT_CHANGED),
+    ("SAKURA1/SYSTEM", ["OP_WIN"], "the playbill window (programme)", "SAKURA1/LOGO.SH2", T, ["playbill"], ""),
+    ("SAKURA1/SYSTEM", ["OMKMOV_W", "OMKSND_W"], "extras: movie and sound lists' windows", "SAKURA1/OMALL.DAT", T, [],
+     FONT + " (the two pieces of OMALL.DAT the translation changed are fonts)"),
+    ("SAKURA1/SYSTEM", ["BURO_W"], "bromide album window (tabs)", "", T, [], NOT_CHANGED),
+    ("SAKURA1/SYSTEM", ["TUIKA_W", "EXIT_W"], "small windows (added item, exit)", "", L, [], NOT_CHANGED),
+    ("SAKURA1/SYSTEM", ["JYOUKI"], "steam gauge pieces", "", L, [], NOT_CHANGED),
+    ("SAKURA1/ICATCH", ["IC01"], "eye-catch stamp", "SAKURA1/ICATALL.DAT", T, ["eyecatch_words"],
+     "the eye-catch's menu words (glyphs) only: the stamp's picture is not changed by the translation"),
     ("SAKURA1/ICATCH", ["IC0100", "IC0200", "IC0300", "IC0400", "IC0501", "IC0502", "IC0600", "IC0700", "IC0800",
                         "IC0900", "IC1001", "IC1002", "IC1003", "IC1004", "IC1005", "IC1006"],
-     "eye-catch (the logo is drawn in it)", "SAKURA1/ICATALL.DAT", T),
-    ("SAKURA1/ICATCH", ["LOAD"], "\"now loading\" (eye-catch)", "SAKURA1/LOAD.BIN", T),
-    ("SAKURA1/ICATCH", ["SHINRIAD"], "trust display's name plates", "SAKURA1/ICATALL.DAT", T),
-    ("SAKURA1/MAP", ["TMAP2"], "theatre map: characters' icons and the rooms' name labels", "SAKURA1/TMAPSP.BIN", T),
-    ("SAKURA1/MAP", ["FUKAGAWA"], "Fukagawa map: icons and name labels", "SAKURA1/FUKAGAWA.BIN", T),
-    ("SAKURA1/BG", ["BG1211", "BG1212", "BG1213"], "background with writing", "SAKURA1/BG121{n}.BIN", T),
+     "eye-catch (the logo is drawn in it)", "SAKURA1/ICATALL.DAT", T, [],
+     "the translation left the eye-catches' pictures as they are (of ICATALL.DAT it changed the words and the trust plates)"),
+    ("SAKURA1/ICATCH", ["LOAD"], "\"now loading\" (eye-catch)", "SAKURA1/LOAD.BIN", T, ["loading"], ""),
+    ("SAKURA1/ICATCH", ["SHINRIAD"], "trust display's name plates", "SAKURA1/ICATALL.DAT", T,
+     ["trust_plates", "trust_words"], "the Saturn's plates are empty and the names are written on them with glyphs"),
+    ("SAKURA1/MAP", ["TMAP2"], "theatre map: characters' icons and the rooms' name labels", "SAKURA1/TMAPSP.BIN", T, [],
+     "TMAPSP.BIN: the icons are plain rows of 4 bits a pixel, the labels' part (from 0x4EB4, the part the translation "
+     "changed) is in a form not worked out: not drawn"),
+    ("SAKURA1/MAP", ["FUKAGAWA"], "Fukagawa map: icons and name labels", "SAKURA1/FUKAGAWA.BIN", T, [],
+     "FUKAGAWA.BIN: as TMAPSP.BIN, the labels' part (from 0x2F83) is in a form not worked out: not drawn"),
+    ("SAKURA1/BG", ["BG1211", "BG1212", "BG1213"], "background with writing", "SAKURA1/BG121{n}.BIN", T, [],
+     "BG121n.BIN: 8x8 cells of 8 bits a pixel from 0x40 with the writing in them, but their order on the screen and "
+     "their colours are not in the file: not drawn"),
     ("SAKURA1/ENDING", ["STAFF_AI", "STAFF_KA", "STAFF_KO", "STAFF_MA", "STAFF_SA", "STAFF_SU"],
-     "ending's staff roll", "", T),
+     "ending's staff roll", "", T, [], "no staff roll among the pictures the translation changed (of the endings' "
+     "xx_CG.BIN it changed one small text picture: saturn_en/ending_text.png)"),
     ("SAKURA2/SYSTEM", ["NAMECHR", "NAMESP", "NAMEUNIT"], "battle: name plates (characters, special attacks, units)",
-     "SAKURA2/SLG.BIN / WKLnn.BIN", T),
+     "SAKURA2/WKLnn.BIN", T, ["battle_names"], BATTLE),
     ("SAKURA2/SYSTEM", ["SLGSYS00", "SLGSYS02", "SLGSYS03"], "battle: command icons, windows, status panel",
-     "SAKURA2/SLG.BIN / WKLnn.BIN", T),
-    ("SAKURA2/SYSTEM", ["START", "CONTINUE", "YES_NO"], "battle: start, continue, yes/no", "SAKURA2/SLG.BIN / WKLnn.BIN", T),
+     "SAKURA2/WKLnn.BIN", T, ["battle_panels"], BATTLE),
+    ("SAKURA2/SYSTEM", ["START", "CONTINUE", "YES_NO"], "battle: start, continue, yes/no", "SAKURA2/WKLnn.BIN", T,
+     ["battle_panels"], BATTLE),
     ("SAKURA2/SYSTEM", ["BS_KIAI", "BS_LIFE", "BS_GAUGE", "ALLMAP"], "battle: gauges and the whole-map view",
-     "SAKURA2/SLG.BIN / WKLnn.BIN", L),
-    ("SAKURA2/SYSTEM", ["BS_MOJIB", "BSDAMAGE"], "battle: digits and signs", "", L),
-    ("SAKURA2/BG", ["GO_JINBU", "GO_KOUBU"], "battle: game over pictures", "", L),
+     "SAKURA2/WKLnn.BIN", L, ["battle_panels"], BATTLE),
+    ("SAKURA2/SYSTEM", ["BS_MOJIB", "BSDAMAGE"], "battle: digits and signs", "", L, [], NOT_CHANGED),
+    ("SAKURA2/BG", ["GO_JINBU", "GO_KOUBU"], "battle: game over pictures", "", L, [], NOT_CHANGED),
     ("SAKURA3/CG/SYSTEM", ["CMDHANA", "CMDMAIGO", "CMDRYORI", "CMDSETSU", "CMDSHOT", "CMDSLOT", "CMDSOUJI", "CMDSWIM"],
-     "minigames: the menu's command line", "SAKURA3/MINI*.BIN", T),
+     "minigames: the menu's command line", "SAKURA3/MINI*.BIN", T, ["{game}"], GUESSED),
     ("SAKURA3/CG/SYSTEM", ["J_HANA0", "J_HANA1", "J_MAIGO0", "J_MAIGO1", "J_RYORI0", "J_RYORI1", "J_SHOT0", "J_SHOT1",
                            "J_SLOT0", "J_SLOT1", "J_SOUJI0", "J_SWIM0", "J_SWIM1"],
-     "minigames: the three-line explanation", "SAKURA3/MINI*.BIN", T),
+     "minigames: the three-line explanation", "SAKURA3/MINI*.BIN", T, ["{game}"], GUESSED),
     ("SAKURA3/CG/SYSTEM", ["MMHAN_JI", "MMMAI_JI", "MMPL_JI", "MMRYO_JI", "MMSHA_JI", "MMSLT_JI", "MMSOJ_JI"],
-     "minigames: the game's name", "SAKURA3/MINI*.BIN", T),
+     "minigames: the game's name", "SAKURA3/MINI*.BIN", T, ["{game}"], GUESSED),
     ("SAKURA3/CG/SYSTEM", ["MM_FONTA", "MM_PLAY", "MM_TIME", "MM_TIME2", "MM_TIME3"],
-     "minigames: letters, \"practising\", the timers' digits and units", "SAKURA3/MINI*.BIN", T),
-    ("SAKURA3/CG/SYSTEM", ["MM_WIN", "MM_DEV"], "minigames: windows and the pad's buttons", "", L),
-    ("SAKURA3/CG/COOK", ["COUNT"], "cooking: 3 2 1 GO", "SAKURA3/MINICOOK.BIN", T),
+     "minigames: letters, \"practising\", the timers' digits and units", "SAKURA3/MINI*.BIN", T, ["{game}"], GUESSED),
+    ("SAKURA3/CG/SYSTEM", ["MM_WIN", "MM_DEV"], "minigames: windows and the pad's buttons", "", L, [], NOT_CHANGED),
+    ("SAKURA3/CG/COOK", ["COUNT"], "cooking: 3 2 1 GO", "SAKURA3/MINICOOK.BIN", T, ["MINICOOK"], GUESSED),
     ("SAKURA3/CG/HANA", ["MC_MOJI1", "MC_MOJI2", "MM_BUN", "MM_YAKU", "YAKU"],
-     "hanafuda: round numbers, calls, texts, the hands' table", "SAKURA3/MINIHANA.BIN, HANAMAIN.BIN", T),
+     "hanafuda: round numbers, calls, texts, the hands' table", "SAKURA3/MINIHANA.BIN, HANAMAIN.BIN", T,
+     ["MINIHANA", "HANAMAIN"], GUESSED),
     ("SAKURA3/CG/KOIKOI", ["CLICK", "CONTINUE", "MC_BACK", "MC_MENU", "MC_NAME", "MC_SHOUB", "MCCONFIG", "TSTTITLE",
                            "YAKU"],
-     "koi-koi: prompts, menu, the players' name plates, title, the hands' table", "SAKURA3/HANAMAIN.BIN", T),
+     "koi-koi: prompts, menu, the players' name plates, title, the hands' table", "SAKURA3/HANAMAIN.BIN", T,
+     ["HANAMAIN"], GUESSED),
     ("SAKURA3/CG/MAIGO", [f"NAME/NAME{n:02}" for n in range(1, 16)], "lost children: a child's name",
-     "SAKURA3/MINIMAIG.BIN", T),
-    ("SAKURA3/CG/MAIGO", ["MAIGO", "OKURI"], "lost children: the board and prompt", "SAKURA3/MINIMAIG.BIN", L),
-    ("SAKURA3/CG/SLOT", ["MC_SUJI", "MCSAITEN"], "slot: digits and score", "SAKURA3/MINISLOT.BIN", L),
+     "SAKURA3/MINIMAIG.BIN", T, [], FONT + " (MINIMAIG.BIN's font)"),
+    ("SAKURA3/CG/MAIGO", ["MAIGO", "OKURI"], "lost children: the board and prompt", "SAKURA3/MINIMAIG.BIN", L,
+     ["MINIMAIG"], GUESSED),
+    ("SAKURA3/CG/SLOT", ["MC_SUJI", "MCSAITEN"], "slot: digits and score", "SAKURA3/MINISLOT.BIN", L, ["MINISLOT"], GUESSED),
 ]
+
+# a PC minigame picture's name -> the Saturn minigame's program ("{game}" above); the ones for all games: the
+# shooting gallery's, whose first pictures are the words every minigame's menu has
+GAMES = (("HAN", "MINIHANA"), ("MAI", "MINIMAIG"), ("RYO", "MINICOOK"), ("SHOT", "MINISHOT"), ("SHA", "MINISHOT"),
+         ("SLOT", "MINISLOT"), ("SLT", "MINISLOT"), ("SOUJI", "MINISOJI"), ("SOJ", "MINISOJI"), ("SWIM", "MINISWIM"))
+
+
+def game_of(name: str) -> str:
+    return next((game for mark, game in GAMES if mark in name[1:]), "MINISHOT")
+
 
 SCREENS = ("TITLE", "LOAD.BIN")      # the Saturn files saturn_screen draws
 SATURN_NOTE = ("The Saturn picture is a reference only: its screen is 320x224 (the PC's 640x480), its pictures are "
-               "cut and coloured otherwise. It can't be dropped in.")
+               "cut and coloured otherwise. It can't be dropped in. The full screens are in their colours; the "
+               "others are drawn in greys (their colours are set by the Saturn programs and were not looked for).")
 RULES = ("Keep the PNG's size and every picture's place on a sheet (NAME.guide.png shows the frames; the sidecar "
          "lists them). RGBA, 8 bits a channel, not interlaced. Colours: any, kept to 5 bits a channel (32 levels). "
          "Transparency: on or off, alpha under 128 is transparent. Pure cyan (0,255,255) is the game's colour key "
@@ -139,6 +186,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("game"); parser.add_argument("out")
     parser.add_argument("--saturn-jp"); parser.add_argument("--saturn-en")
+    parser.add_argument("--saturn-jp2", help="disc 2 of the original: its battles' names are drawn too")
+    parser.add_argument("--saturn-en2", help="disc 2 of the translation")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
     try:
@@ -163,8 +212,17 @@ def run(args) -> int:
     elif args.saturn_jp or args.saturn_en:
         print("ERROR give both --saturn-jp and --saturn-en (the same disc of the original and of the translation), or neither")
         return 1
+    if bool(args.saturn_jp2) != bool(args.saturn_en2) or (args.saturn_jp2 and not discs):
+        print("ERROR give --saturn-jp2 and --saturn-en2 together, with --saturn-jp and --saturn-en (disc 2 beside disc 1)")
+        return 1
+    drawn = {}      # tools/saturn_pic.py's pictures: name -> {"saturn_en": path, "saturn_jp": path}
+    if discs:
+        originals, translateds = [discs["saturn_jp"]], [discs["saturn_en"]]
+        if args.saturn_jp2:
+            originals.append(saturn_iso.Iso(args.saturn_jp2)); translateds.append(saturn_iso.Iso(args.saturn_en2))
+        drawn = saturn_pic.write_set(originals, translateds, out)
     rows = []
-    for folder, names, what, saturn, sure in ASSETS:
+    for folder, names, what, saturn, sure, wanted, why in ASSETS:
         for name in names:
             sub = Path(folder) / Path(name).parent
             source = find(game / sub, Path(name).name)
@@ -207,6 +265,15 @@ def run(args) -> int:
                     ref.parent.mkdir(parents=True, exist_ok=True)
                     spr.png_write(ref, width, height, rgba)
                     refs[which] = ref.relative_to(out).as_posix()
+            for wanted_name in wanted:
+                for which, path in drawn.get(wanted_name.replace("{game}", game_of(source.stem)), {}).items():
+                    refs[which] = (refs[which] + ";" if which in refs else "") + path
+            if not discs:
+                reason = "no Saturn disc was given"
+            elif not refs:
+                reason = why or "not drawn"
+            else:
+                reason = why
             rows.append({
                 "pc file": sidecar["file"],
                 "png": png.relative_to(out).as_posix(),
@@ -218,6 +285,7 @@ def run(args) -> int:
                 "saturn file": saturn_file,
                 "saturn_jp": refs.get("saturn_jp", ""),
                 "saturn_en": refs.get("saturn_en", ""),
+                "saturn reference": ("yes: " if refs.get("saturn_en") else "none: ") + reason if reason or not refs.get("saturn_en") else "yes",
                 "rules": RULES,
                 "saturn note": SATURN_NOTE if saturn_file else "",
             })
@@ -239,12 +307,14 @@ def run(args) -> int:
             "then start the port with <code>-english</code>. Only the files whose PNG changed are written.</p>",
             "<table><tr><th>PC file</th><th>PC picture (edit this)</th><th>Saturn, English</th><th>Saturn, Japanese</th></tr>"]
     for row in rows:
-        def picture(path):
-            return f"<a href='{html.escape(path)}'><img loading='lazy' src='{html.escape(path)}'></a>" if path else ""
+        def picture(paths):
+            return "<br>".join(f"<a href='{html.escape(path)}'><img loading='lazy' src='{html.escape(path)}'></a>"
+                               f"<br><small>{html.escape(path)}</small>" for path in paths.split(";") if path)
         page.append(
             f"<tr><td><b>{html.escape(row['pc file'])}</b><br>{html.escape(row['what'])}<br>"
             f"<small>{row['pictures']} picture(s), PNG {row['png size']}; text: {row['text']}"
-            f"{'; EDITED' if row['edited'] else ''}<br>Saturn: {html.escape(row['saturn file']) or 'not known'}</small></td>"
+            f"{'; EDITED' if row['edited'] else ''}<br>Saturn: {html.escape(row['saturn file']) or 'not known'}"
+            f"<br>Saturn reference: {html.escape(row['saturn reference'])}</small></td>"
             f"<td>{picture(row['png'])}</td><td>{picture(row['saturn_en'])}</td><td>{picture(row['saturn_jp'])}</td></tr>")
     page.append("</table>")
     (out / "index.html").write_text("\n".join(page), encoding="utf-8")

@@ -10,14 +10,18 @@ the English translation drew into them.
 The translation has no subtitle text: its movies are the original's encoded again with the words drawn in the
 picture (SAKURA4 keeps its size and every movie its place; 19 of disc 1's 31 movies and 13 of disc 2's 19 differ).
 `subtitles` decodes each changed movie from both discs, finds where the translated one has text the original
-hasn't (dark letters edged in white, low in the picture, standing still), and writes for each movie a timing
+hasn't (dark letters edged in white, low in the picture, standing still), then goes through the translated
+movie again for each text's whole time (the frames whose pixels at the text's places are the text's: over a bright
+picture, and across a change of scene, the comparison alone loses it), and writes for each movie a timing
 table (MOVIEnnn.csv: cue, start and end in seconds), a picture of every cue's text (MOVIEnnn_NN.png, sheets of
 twelve, each cue with its number and start) and MOVIEnnn.txt to type the text into. The movies are named as the
 PC game's: disc 1's Nth is MOVIE0NN.MPG, disc 2's MOVIE1NN.MPG (--first 100), the same pictures at the same
 lengths (within a few tenths of a second). `srt` joins a timing table with the typed text (one cue a paragraph:
 its number alone on a line, then its lines; a cue left empty is left out, which is how a false cue is dropped;
 "N-M" as the number line makes one subtitle of cues N to M, for a text that a change of scene cut in two) into
-a SubRip file for the port (ENGLISH\\MOVIE\\MOVIEnnn.srt); --offset and --scale move the times if the PC's movie
+a SubRip file for the port (ENGLISH\\MOVIE\\MOVIEnnn.srt), in the order of their times; "@48.0-51.3" as the number
+line gives a subtitle its times by hand, in seconds (for one the finder missed: it loses a text over a bright
+picture that moves fast, as in the opening song's second half); --offset and --scale move the times if the PC's movie
 doesn't start or run as the Saturn's. As in SubRip, a number is a cue's only at the start of the file or after
 an empty line: type the text on the lines right under the number, and a line of the text that is only a number
 ("1920") stays text.
@@ -311,7 +315,67 @@ def find_cues(en: Film, jp: Film, region: float = 0.36):
         if last - start < 0.3:      # a flash of white, not text
             continue
         out.append((start, last + frame, rows, mask))
-    return out, top
+    return whole_cues(en, out, top, frame), top
+
+
+SAME = 60           # a pixel of text is the same in another frame if its brightness is within this
+LIKE = 72           # of a hundred of a text's pixels, this many the same: the text is in the frame (40 to 65 are
+                    # the same by chance in another picture; the movie's packing leaves 75 to 100 of a text)
+SURE = 85           # two cues' own frames this much the same at each other's text: one text
+GAP = 0.45          # a text lost for no longer than this (a flash, a cut) is still the same cue
+REACH = 12.0        # a cue's text is looked for this many seconds before and after where it was found
+
+
+def whole_cues(en: Film, cues: list, top: int, frame: float) -> list:
+    """The cues with their whole times. The first pass finds a text only where the original's picture lets it
+    show (it loses it over a bright or busy picture, and cuts it where the scene changes). So: two cues that
+    follow each other with the same text (the second's frame has the first's text's pixels) become one; then the
+    translated movie is gone through again, and a cue's time becomes the whole run of frames around it that
+    have its text's pixels, up to the cues before and after it."""
+    marks = []      # per cue: the places of its text (every second one), the brightness there, its frame's rows
+    for start, end, rows, mask in cues:
+        places = [i for i, v in enumerate(mask) if v][::2]
+        flat = b"".join(bytes(row) for row in rows[top:])
+        marks.append((places, bytes(flat[i] for i in places), flat))
+
+    def like(n: int, flat: bytes) -> int:
+        places, values, _ = marks[n]
+        return sum(1 for i, v in zip(places, values) if -SAME < flat[i] - v < SAME) * 100 // max(1, len(places))
+
+    groups = []     # [first cue, last cue] of one text
+    for n, cue in enumerate(cues):
+        if groups and cue[0] - cues[groups[-1][1]][1] <= 1.5 and like(groups[-1][0], marks[n][2]) >= SURE \
+                and like(n, marks[groups[-1][0]][2]) >= SURE:
+            groups[-1][1] = n
+        else:
+            groups.append([n, n])
+    seen = [[] for _ in groups]     # per text: the times of the frames it is in
+    for seconds, rows in en.frames():
+        near = [g for g, (first, last) in enumerate(groups)
+                if cues[first][0] - REACH <= seconds <= cues[last][1] + REACH]
+        if not near:
+            continue
+        flat = b"".join(bytes(row) for row in rows[top:])
+        for g in near:
+            if like(groups[g][0], flat) >= LIKE:
+                seen[g].append(seconds)
+    out = []
+    for g, (first_cue, last_cue) in enumerate(groups):
+        start, last = cues[first_cue][0], cues[last_cue][1] - frame
+        low = cues[groups[g - 1][1]][1] if g else 0.0
+        high = cues[groups[g + 1][0]][0] if g + 1 < len(groups) else 1e9
+        for t in sorted((t for t in seen[g] if low <= t < start), reverse=True):    # back, without a gap
+            if start - t > GAP:
+                break
+            start = t
+        for t in (t for t in seen[g] if last < t < high):
+            if t - last > GAP:
+                break
+            last = t
+        if out and start < out[-1][1]:
+            start = out[-1][1]
+        out.append((start, last + frame, cues[first_cue][2], cues[first_cue][3]))
+    return out
 
 
 def write_cues(folder: Path, name: str, film: Film, cues, top: int, per_sheet: int = 12) -> None:
@@ -380,7 +444,14 @@ def read_text(path: Path) -> dict:
     for line in text.splitlines():
         line = line.rstrip()
         first, _, last = line.strip().partition("-")
-        if fresh and first.isascii() and first.isdigit() and (not last or last.isascii() and last.isdigit()):
+        if fresh and first.startswith("@"):     # times given by hand, for a subtitle the finder missed
+            try:
+                number = ("@", float(first[1:]), float(last))
+            except ValueError:
+                raise InputError(f"{path}: '{line.strip()}' is not a line of times: write @START-END in seconds, "
+                                 "as @48.0-51.3") from None
+            cues.setdefault(number, [])
+        elif fresh and first.isascii() and first.isdigit() and (not last or last.isascii() and last.isdigit()):
             number = (int(first), int(last or first))
             cues.setdefault(number, [])
         elif line and number is not None:
@@ -463,14 +534,18 @@ def run(args) -> int:
     else:
         text = read_text(Path(args.text))
         times = read_timings(Path(args.timings))
+        timed = []
+        for key, words in text.items():
+            if key[0] == "@":
+                timed.append((key[1], key[2], words))
+            elif key[0] not in times or key[1] not in times:
+                print(f"cue {key[0]}-{key[1]}: not in {args.timings}")
+            else:
+                timed.append((times[key[0]][0], times[key[1]][1], words))
         lines = []
         n = 0
-        for (first, last), words in sorted(text.items()):
-            if first not in times or last not in times:
-                print(f"cue {first}-{last}: not in {args.timings}")
-                continue
+        for start, end, words in sorted(timed):
             n += 1
-            start, end = times[first][0], times[last][1]
             lines.append(f"{n}\n{stamp(start * args.scale + args.offset)} --> {stamp(end * args.scale + args.offset)}\n"
                          f"{words}\n")
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
