@@ -3,6 +3,7 @@
 
     (no arguments)                  the installer's windows (tools/install_gui.py)
     SOURCE FOLDER [options]         the installer on the command line (tools/install.py: its options)
+    --licenses                      what the package carries of others, and their licences (tools/licences.py)
     SCRIPT.py [arguments]           runs a Python script
 
 The last is how the Windows package builds the port without a Python installed: the package's one program is the
@@ -22,6 +23,7 @@ def streams() -> None:
     for name, number in (("stdout", 1), ("stderr", 2)):
         if getattr(sys, name) is None:
             try:
+                os.fstat(number)   # (what a windowed program is started with may be no file at all)
                 stream = open(number, "w", encoding="utf-8", errors="replace", closefd=False)
             except OSError:
                 stream = open(os.devnull, "w")

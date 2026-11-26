@@ -3,8 +3,12 @@
 
     python tools/install.py SOURCE FOLDER [--xdelta PATCH] [--port EXE] [--force]
                             [--build [--accept-ms-license] [--sdk DIR]]
+    python tools/install.py --licenses
 
 (tools/install_gui.py does the same in windows, a step at a time.)
+
+--licenses prints what the installer's package carries of others, with every licence's text, and stops
+(tools/licences.py; from a checkout nothing is bundled, and it says so).
 
 SOURCE is the DVD (its drive, `D:\\`, or a copy of its files: the folder with data1.hdr) or an installed game (the
 folder with ADVcore.exe and SAKURA1). FOLDER is where the game goes; it may be SOURCE itself for an installed game,
@@ -43,6 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import iscab  # noqa: E402
+import licences  # noqa: E402
 import portbuild  # noqa: E402
 import vcdiff  # noqa: E402
 
@@ -430,8 +435,19 @@ def requirements(port: Path) -> list[tuple[str, bool, tuple[str, str] | None]]:
     return [(n, (folder / n).exists() or n.lower().startswith("api-ms-"), LINKS.get(n.lower())) for n in names]
 
 
+class Licences(argparse.Action):
+    """--licenses: prints them and stops, as --help does (SOURCE and FOLDER are not asked for)."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print(licences.report(), end="", flush=True)
+        parser.exit()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog="See the top of tools/install.py.")
+    parser.add_argument("--licenses", action=Licences, nargs=0,
+                        help="print what the installer's package carries of others and on what terms (every "
+                             "licence's text), and stop")
     parser.add_argument("source", type=Path, help="the DVD (D:\\) or an installed game's folder")
     parser.add_argument("folder", type=Path, help="where the game goes")
     parser.add_argument("--xdelta", type=Path, metavar="PATCH",
