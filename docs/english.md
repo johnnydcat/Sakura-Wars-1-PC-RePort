@@ -28,7 +28,7 @@ English is then the translation's message of the same scene and number.
 
 ## What is covered
 
-Counts of 2026-11-25, PC game against translation v2.1. The PC scenes 0107, 1008 and 1009 have no Saturn
+Counts of 2026-11-26, PC game against translation v2.1. The PC scenes 0107, 1008 and 1009 have no Saturn
 counterpart (leftovers that the game never reaches) and are left out.
 
 ### Story messages (`MACRO\SSSSTBL.BIN`, 56 scenes, 39,358 messages)
@@ -38,12 +38,13 @@ counterpart (leftovers that the game never reaches) and are left out.
 | the Saturn message of the same scene and number has the same Japanese text | 24,855 |
 | another Saturn message has the same Japanese text (another number, another scene, or a battle's) | 12,499 |
 | the nearest Saturn text is the same line reworded (see below) | 1,319 |
-| **in English** | **38,673 (98.3%)** |
-| the nearest Saturn text is the same line with a word replaced by another (see below) | 57 |
+| the nearest Saturn text is the same line with one word replaced by another (see below) | 57 |
+| **in English** | **38,730 (98.4%)** |
+| the nearest Saturn text is the same line with two or more words replaced (see below) | 0 |
 | a piece of a longer Saturn line (the PC cut a line in two for its voices) | 270 |
 | a Saturn line with more added | 46 |
 | nothing like it on the Saturn | 312 |
-| **left in Japanese** | **685** (about 140 different texts) |
+| **left in Japanese** | **628** (about 120 different texts) |
 
 A message's number is *not* enough to match by: 27,678 PC messages have a Saturn message of their number, but
 for about 2,800 of them it is another line (items and their descriptions renumbered, lines moved), so every
@@ -51,9 +52,9 @@ match is by text.
 
 The block numbered 60000 and up: the PC adds it to every scene of chapters 8 to 10 (11,386 messages there, 1,758
 different texts; they are voiced on the PC). They are the Saturn's lines of those chapters under other numbers
-(10xxx and 5xxxx, in whichever scene has them): 9,543 are found with identical text and 1,304 reworded; 539
-stay Japanese, of which 299 have nothing like them on the Saturn (about 50 different texts: lines written for
-the PC version) and 40 have a word replaced.
+(10xxx and 5xxxx, in whichever scene has them): 9,543 are found with identical text, 1,304 reworded and 40
+with one word replaced; 499 stay Japanese, of which 299 have nothing like them on the Saturn (about 50 different
+texts: lines written for the PC version).
 
 ### The reworded lines
 
@@ -66,10 +67,15 @@ other, the two are taken for one line, and what differs decides:
 - **Reworded**: endings, particles, punctuation, a word written in kana or with another character of the same
   place, a word more or less (the PC's text follows what the voices say). 1,328 messages with the battles',
   222 different lines. They get the Saturn line's English.
-- **A word replaced by another**: a name where the Saturn has a title, a brooch for a pendant, "soon" for
+- **One word replaced by another**: a name where the Saturn has a title, a brooch for a pendant, "soon" for
   "in the autumn", and one line used for three choices with another word in each. 57 messages, 20 different
-  lines. The Saturn's English says the other word, so these are **left in Japanese** and listed (`changed`);
-  `--accept-changed` takes the Saturn's English for them all the same, and `--extra` your own.
+  lines (`word` in the tool's counts). The Saturn's English says the other word; they get it **all the same**
+  (so the three choices' lines read alike, and the pendant is still one: `--extra` takes your own wording). What
+  counts as one word: the two lines differ in one run of characters that has a word's characters on both sides
+  (kanji, katakana, digits, letters: not hiragana or punctuation), and otherwise only as the reworded lines do.
+- **Two or more words replaced**: such a line is **left in Japanese** and listed (`changed`); `--accept-changed`
+  takes the Saturn's English for it all the same. No line of the game is one today: every line with a word
+  replaced has one.
 
 Can such a match be checked inside the PC version? Mostly not. The Saturn line a reworded PC line goes back to
 is itself in the PC's text for only 92 of the 310 different pairs: for the others the PC has the reworded line
@@ -246,11 +252,11 @@ lines for it, each marked `PORT:`: the two places a message table is loaded and 
 
 ## What is left in Japanese
 
-`docs/english-untranslated.txt` lists the 704 messages without English by scene (or battle file) and number,
+`docs/english-untranslated.txt` lists the 647 messages without English by scene (or battle file) and number,
 with the reason (`changed`, `part`, `longer`, `pc-only`, as in the tables above) and the Saturn message most
 like each, and counts them by scene; it is what `--ids` writes. Most are one line in several scenes: the 60000
-block is the same in every scene of a chapter, so chapter 8's 35 lines are 247 messages in its seven scenes,
-chapter 9's 35 are 200 in six, chapter 10's 24 are 96 in four; the items' texts (20, cut from longer Saturn
-lines) are in six scenes, 0202 to 0206 and 0301. Chapter 1 has 19 (the trial's scenes 0108 and 0109), the
+block is the same in every scene of a chapter, so chapter 8's 31 lines are 218 messages in its seven scenes,
+chapter 9's 33 are 188 in six, chapter 10's 24 are 96 in four; the items' texts (20, cut from longer Saturn
+lines) are in six scenes, 0202 to 0206 and 0301. Chapter 1 has 5 (the trial's scenes 0108 and 0109), the
 battles and minigames 19, 9 of them in M13. Their text is
 in your own `--report`. `--extra` takes translations for them.

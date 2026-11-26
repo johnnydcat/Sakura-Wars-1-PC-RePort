@@ -36,9 +36,9 @@ which is taken for every message with that text, whatever its scene and number; 
 before it. A line starting with `#` is a note.
 --report FILE writes what was matched how, line by line, with the text (keep it out of any repository: it is the
 game's text). --ids FILE lists the messages left in Japanese by scene and number, without text, and counts them
-by scene. --accept-changed takes the Saturn's English also where the PC's line has a word the Saturn's has not
-(a name for a title, one thing for another): without it such a line stays Japanese, for its English would say the
-other word.
+by scene. Where the PC's line has a word the Saturn's has not (a name for a title, one thing for another), the
+Saturn's English says the other word: it is taken all the same if one word was replaced ("word" in the counts),
+and the line stays Japanese if two or more were, unless --accept-changed.
 
 Standard library only. This program holds none of the game's text or of the translation's.
 """
@@ -185,13 +185,13 @@ class Match:
     __slots__ = ("how", "scene", "id", "ratio")
 
     def __init__(self, how, scene=None, id=None, ratio=1.0):
-        self.how = how        # "id", "text", "revised", "extra"; or untranslated: "changed", "part", "longer", "pc-only"
+        self.how = how        # "id", "text", "revised", "word", "extra"; or untranslated: "changed", "part", "longer", "pc-only"
         self.scene = scene    # the Saturn scene and number the English is taken from
         self.id = id
         self.ratio = ratio
 
 
-TRANSLATED = ("id", "text", "revised", "extra")
+TRANSLATED = ("id", "text", "revised", "word", "extra")
 
 
 def similarity(a, b):
@@ -212,15 +212,18 @@ def difference(pc, saturn):
     "unknown"  only where the Saturn's glyph is not known (a character no other message gave): the same line
     "reworded" the same words: endings, particles, punctuation, a word written in kana or with another character
                (one for one), a word more or less
-    "changed"  a word was replaced by another (a name for a title, one thing for another): the Saturn's English
-               says the other word"""
+    "word"     the same but for one word replaced by another (a name for a title, one thing for another): one run
+               of characters replaced that has a word's characters on both sides. The Saturn's English says the
+               other word
+    "changed"  two or more words were replaced so"""
     codes = [c for c in difflib.SequenceMatcher(None, pc, saturn, autojunk=False).get_opcodes() if c[0] != "equal"]
     if all(tag == "replace" and b - a == y - x and set(saturn[x:y]) == {UNKNOWN} for tag, a, b, x, y in codes):
         return "unknown"
+    words = 0
     for tag, a, b, x, y in codes:
         if tag == "replace" and hard(pc[a:b]) and hard(saturn[x:y]) and hard(pc[a:b]) + hard(saturn[x:y]) > 2:
-            return "changed"
-    return "reworded"
+            words += 1
+    return ("reworded", "word", "changed")[min(words, 2)]
 
 
 def match_scenes(scenes, glyphs, accept_changed=False):
@@ -297,7 +300,9 @@ def match_scenes(scenes, glyphs, accept_changed=False):
                     if kind == "unknown":
                         matches[here] = Match("id" if place == here else "text", place[0], place[1], ratio)
                     elif kind == "changed" and not accept_changed:
-                        matches[here] = Match("changed", place[0], place[1], ratio)   # reworded, and a word replaced
+                        matches[here] = Match("changed", place[0], place[1], ratio)   # reworded, and words replaced
+                    elif kind == "word":
+                        matches[here] = Match("word", place[0], place[1], ratio)      # reworded, and one word replaced
                     else:
                         matches[here] = Match("revised", place[0], place[1], ratio)   # the same line, reworded
                 elif of_pc >= 0.9:
@@ -572,7 +577,7 @@ def main():
     parser.add_argument("--extra", action="append", help="a file of translations of your own")
     parser.add_argument("--strings", action="append", help="a STRINGS.TXT of your own to take English from")
     parser.add_argument("--accept-changed", action="store_true",
-                        help="take the Saturn's English also for a line in which the PC replaced a word by another")
+                        help="take the Saturn's English also for a line in which the PC replaced two words or more")
     parser.add_argument("--report", help="write every message's match here, with its text")
     parser.add_argument("--ids", help="list the messages left in Japanese here (scene, number, why)")
     args = parser.parse_args()
@@ -598,7 +603,7 @@ def main():
 
     if report:
         report.close()
-    hows = ("id", "text", "revised", "extra", "changed", "part", "longer", "pc-only")
+    hows = ("id", "text", "revised", "word", "extra", "changed", "part", "longer", "pc-only")
     log("Messages (PC), the story's by chapter and the battles' and minigames' (M): how each got its English")
     log("  %-10s %7s " % ("", "all") + " ".join("%8s" % how for how in hows))
     total = collections.Counter()
@@ -617,8 +622,8 @@ def main():
         with open(args.ids, "w", encoding="ascii") as f:
             f.write("# The PC's messages the Saturn translation has no line for: scene, number, why, and the Saturn message\n"
                     "# most like it (its scene and number), where there is one\n"
-                    "# (changed: a Saturn line with a word replaced; part: a piece of a longer Saturn line; longer: a Saturn\n"
-                    "# line with more added; pc-only: none like it)\n")
+                    "# (changed: a Saturn line with two words or more replaced; part: a piece of a longer Saturn line;\n"
+                    "# longer: a Saturn line with more added; pc-only: none like it)\n")
             count = collections.Counter((scene, how) for scene, _, how, _, _ in left)
             f.write("#\n# by scene:\n")
             for scene in sorted({scene for scene, _ in count}):
