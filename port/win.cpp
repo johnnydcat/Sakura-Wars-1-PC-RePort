@@ -269,6 +269,49 @@ static int OwnBackground(HDC dc, int x, int y, int width, int height)
     return OPAQUE;
 }
 
+/* A stand-in's characters are as wide as its own design has them (a third narrower, for some), and a line of them
+   would end short of where the game, which places and centres its text by MS Gothic's widths, expects: its menus
+   came out left of their middle. So a stand-in's text is drawn a character at a time, each in the middle of the
+   place MS Gothic gives it: half the line's height for a byte, the line's height for a Japanese character (two
+   bytes). Its width is answered so too. Text with a tab in it is drawn as it is (the game has none). */
+static int Cells(const char* text, int count)
+{
+    if (count < 0) count = lstrlenA(text);
+    return count;   /* (a byte a half-width cell: a Japanese character is two of each) */
+}
+
+static bool HasTab(const char* text, int count)
+{
+    if (count < 0) count = lstrlenA(text);
+    return memchr(text, '\t', count) != 0;
+}
+
+static BOOL DrawInCells(HDC dc, int x, int y, const char* text, int count, int half)
+{
+    if (count < 0) count = lstrlenA(text);
+    BOOL drawn = TRUE;
+    for (int i = 0; i < count; ) {
+        int bytes = IsDBCSLeadByteEx(932, (BYTE)text[i]) && i + 1 < count ? 2 : 1;
+        wchar_t wide[2];
+        int n = MultiByteToWideChar(932, 0, text + i, bytes, wide, 2);
+        if (n > 0 && wide[0] != L' ') {
+            SIZE size = { 0, 0 };
+            GetTextExtentPoint32W(dc, wide, n, &size);
+            drawn &= TextOutW(dc, x + (half * bytes - size.cx) / 2, y, wide, n);
+        }
+        x += half * bytes;
+        i += bytes;
+    }
+    return drawn;
+}
+
+/* Whether a stand-in's text is to be drawn in MS Gothic's cells: the game's own text, without a tab. (An English
+   string of STRINGS.TXT is drawn as it is: its letters are not the bytes the cells are counted by.) */
+static bool InCells(int height, const char* text, int count)
+{
+    return height && !HasTab(text, count) && !PortEnglishString(text, count, 0);
+}
+
 LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, int tabs, const INT* stops, int origin)
 {
     int length, shift;
@@ -277,6 +320,14 @@ LONG WINAPI Port_TabbedTextOutA(HDC dc, int x, int y, LPCSTR text, int count, in
     const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
     if (!height) { LONG drawn = TabbedTextOutW(dc, x, y, wide, length, tabs, stops, origin); Restore(dc, wider); return drawn; }
+    if (InCells(height, text, count)) {
+        int width = Cells(text, count) * (height / 2);
+        int mode = OwnBackground(dc, x, y, width, height);
+        DrawInCells(dc, x, y - shift, text, count, height / 2);
+        if (mode) SetBkMode(dc, mode);
+        Restore(dc, wider);
+        return MAKELONG(width, height);
+    }
     int mode = OwnBackground(dc, x, y, LOWORD(GetTabbedTextExtentW(dc, wide, length, tabs, stops)), height);
     LONG size = TabbedTextOutW(dc, x, y - shift, wide, length, tabs, stops, origin);
     if (mode) SetBkMode(dc, mode);
@@ -291,6 +342,7 @@ DWORD WINAPI Port_GetTabbedTextExtentA(HDC dc, LPCSTR text, int count, int tabs,
     HGDIOBJ wider;
     const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
+    if (InCells(height, text, count)) { Restore(dc, wider); return MAKELONG(Cells(text, count) * (height / 2), height); }
     DWORD size = GetTabbedTextExtentW(dc, wide, length, tabs, stops);
     Restore(dc, wider);
     return height ? MAKELONG(LOWORD(size), height) : size;   /* (the game steps down a line by this height) */
@@ -304,10 +356,17 @@ BOOL WINAPI Port_TextOutA(HDC dc, int x, int y, LPCSTR text, int count)
     const wchar_t* wide = Drawn(dc, text, count, &length, &wider);
     int height = StandIn(dc, &shift);
     if (!height) { BOOL plain = TextOutW(dc, x, y, wide, length); Restore(dc, wider); return plain; }
-    SIZE size = { 0, 0 };
-    GetTextExtentPoint32W(dc, wide, length, &size);
-    int mode = OwnBackground(dc, x, y, size.cx, height);
-    BOOL drawn = TextOutW(dc, x, y - shift, wide, length);
+    int mode;
+    BOOL drawn;
+    if (InCells(height, text, count)) {
+        mode = OwnBackground(dc, x, y, Cells(text, count) * (height / 2), height);
+        drawn = DrawInCells(dc, x, y - shift, text, count, height / 2);
+    } else {
+        SIZE size = { 0, 0 };
+        GetTextExtentPoint32W(dc, wide, length, &size);
+        mode = OwnBackground(dc, x, y, size.cx, height);
+        drawn = TextOutW(dc, x, y - shift, wide, length);
+    }
     if (mode) SetBkMode(dc, mode);
     Restore(dc, wider);
     return drawn;
