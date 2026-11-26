@@ -87,8 +87,8 @@ as the original has it unless it can go wrong.
 - The option menu's items' box where it is greyed (the title's; 2026-11-25). The mouse over it no longer lights
   the settings' box: it is left to the game, which, as the original's code does, turns the greyed label red and,
   on a click, opens the items' menu (empty there). Seen by a test's cursor and pictures at the title, with the
-  keys before and after. Not seen: the same row by mouse and keys in a scene and in a battle, where the items
-  are not greyed (that code was not changed).
+  keys before and after. By hand on 2026-11-26 and right: the same row by mouse and keys in a scene and in a
+  battle, where the items are not greyed.
 - The installer's packages (2026-11-26). Done by tests, with no hand on them, on Windows 11 and on Ubuntu 26.04
   under WSL: each package built from a clean checkout and its files listed (every licence text it shows is in
   it); its window driven from inside through a whole install from the installed game, with Microsoft's files
