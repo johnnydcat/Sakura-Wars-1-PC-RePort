@@ -61,10 +61,11 @@ as the original has it unless it can go wrong.
 
 - Kohran's special attack with a target in reach (see "To watch" above): does her first robot, after it turns to
   the target, show somewhere odd for a moment?
-- The installer's windows (`install.ps1`), clicked through by hand. Its steps were only run by a script calling
-  them: the Browse dialogs, Cancel and its questions, Back and forth between steps, the Licenses button's window,
-  and the last page's Play and Open the folder buttons have not been pressed. Also not seen: the Requirements step with something missing
-  (its links), and an installed game with the copy-protected program set up in place.
+- The installer's windows, clicked through by hand on 2026-11-26 (the Windows package, started by a double click,
+  Windows 11): the Licenses window, Browse, Back and forth, Cancel and its question, Microsoft's files from a
+  folder, the install with its build (no console window showed), the last page whole, Open the folder and Play.
+  Not seen: the Requirements step with something missing (its links), and an installed game with the
+  copy-protected program set up in place.
 - The cursor (`MouseCursorSeq`, 2026-11-24): it is now drawn again whenever it has moved. Measured with a test's
   cursor moved in circles: the title's menu and a waiting message went from about 10 pictures a second to 60.
   Looked at by hand on 2026-11-26 and right: the title's menu, a waiting message, the theatre on foot, a battle
@@ -99,18 +100,11 @@ as the original has it unless it can go wrong.
     ran it. Tick the box on the Build page (or give `--accept-ms-license`) with an empty work folder, and see the
     350 MB arrive and the build go on; break the connection once and install again, to see it go on from where
     it stopped.
-  - **A build of the Windows package started by a double click, with an eye on the screen.** The package's
-    program has no console, and every compiler it started got a console of its own. On the Windows 11 this was
-    tested on, where Windows Terminal is the default terminal, a build so made some 550 consoles in two and a
-    half minutes, Windows Terminal opened a window for each and grew to 10 GB, the computer came near the end of
-    its memory, and the last eight compiler processes waited without using the processor until they were
-    stopped twelve minutes later (probably the stall seen once on 2026-11-25 too). The compiler is now started
-    without a window (`tools/clangcc.py`), and three builds after that, each with a new work folder, made no
-    console of a terminal and took about a minute to compile. But a test counts processes and does not look at
-    the screen: watch one build on Windows 11 and one on Windows 10, and see that no black window and no
-    terminal shows, not even for a moment.
-  - **The Licenses window by hand**: pick the entries with the mouse, scroll a long text, make the window small
-    and large, close it by its corner, open it while an install runs.
+  - **A build of the Windows package on Windows 10.** The package's program has no console, and every compiler
+    it started got a console of its own: on Windows 11 with Windows Terminal as the default terminal, some 550
+    consoles in two and a half minutes, until the computer came near the end of its memory. The compiler is now
+    started without a window (`tools/clangcc.py`); on Windows 11 a build started by a double click was watched on
+    2026-11-26 and no console showed. Not seen: the same on Windows 10.
   - **The window with long folder names.** The Build page's last line and the last page's "Delete them" button
     were cut off with the test's long folders; since 2026-11-26 the window grows to the height its page needs
     (seen with the same folders, Windows package). Not seen: the same on Linux, and the window made small by hand.
