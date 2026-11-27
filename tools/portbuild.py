@@ -19,7 +19,8 @@ ADVcore.exe. What that takes:
 
 Everything goes into one work folder (work_dir(): %LOCALAPPDATA%\\SW1Port, or ~/.cache/sw1port; SW1PORT_WORK names
 another): toolchain-*/ (a package's compiler, unpacked), sdk/ (Microsoft's files), xwin-cache/ (what is downloaded,
-until it is complete: an interrupted download goes on from there), src/ (the source and its build), build.log.
+until it is complete: a download that stops is started again, up to four times, and what arrived whole is
+kept), src/ (the source and its build), build.log.
 It can be deleted at any time; what is missing is fetched and built again.
 
 Standard library only.
