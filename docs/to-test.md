@@ -79,8 +79,8 @@ as the original has it unless it can go wrong.
   Alt+Enter and the other display settings work; a chapter played through. With no Japanese font installed the
   title's menu stood left of its middle: a stand-in font's characters are narrower than MS Gothic's, and the
   game places text by MS Gothic's widths. A stand-in's text is now drawn a character at a time in MS Gothic's
-  places (`port/win.cpp`); under Wine in WSL with only Droid Sans Fallback, the menu is in its middle again.
-  Not seen: that on the Linux of its own, a real pad there, and the installer from a DVD mounted there.
+  places (`port/win.cpp`); under Wine in WSL with only Droid Sans Fallback, the menu is in its middle again, and
+  on the Linux of its own too (2026-11-26). Not seen: a real pad there, and the installer from a DVD mounted there.
 - Text with another font than MS Gothic (`Port_CreateFontIndirectA`, `StandIn` in `port/win.cpp`): since
   2026-11-26 each character is drawn in MS Gothic's place for it (see Linux with Wine above). To look at with
   such a font: a message of three lines, the save menu, the battle's windows, a minigame's text (its font is
@@ -89,8 +89,8 @@ as the original has it unless it can go wrong.
   directional pad and the stick, the settings' pad switch and dead zone, the options' pad configuration. Unplugged
   and plugged in again, it did nothing until the game was started again: once it was gone, the port took the
   joystick Windows lists with nothing behind it ("Microsoft PC-joystick driver") and looked no more for an XInput
-  pad. It now looks for one every 3 seconds while on a joystick, and takes it. Not tried yet: that with the pad.
-  Nor a pad that isn't XInput (none at hand). In battles the stick moves the cursor twice as fast across as up
+  pad. It now looks for one every 3 seconds while on a joystick, and takes it: tried with the pad, right. A pad
+  that isn't XInput works through Steam Input (which shows it as one); not tried without it. In battles the stick moves the cursor twice as fast across as up
   and down: the game's own (`SlgMoveMapCursor` moves it by twice the step across), so it stays.
 - The option menu's items' box where it is greyed (the title's; 2026-11-25). The mouse over it no longer lights
   the settings' box: it is left to the game, which, as the original's code does, turns the greyed label red and,
@@ -170,4 +170,5 @@ as the original has it unless it can go wrong.
     built with Python 3.12.10: the ones tested were built with 3.10.6. (Python 3.12.10's licence has the part
     about Microsoft's library that the installer quotes: `packaging/build_windows.py` stops if it has not.)
   - **A Windows newly installed.** On 2026-11-26 the Windows package installed the game and the game ran in Windows
-    Sandbox (a clean Windows 11, without the Visual C++ runtime that other programs bring). Not seen: Windows 10.
+    Sandbox (a clean Windows 11, without the Visual C++ runtime that other programs bring), and on a newly
+    installed Windows 10 (a virtual machine).
