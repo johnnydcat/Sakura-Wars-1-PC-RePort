@@ -538,7 +538,7 @@ objects before the link:
 ## License
 
 The port's own work is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`LICENSE`). `game/` is
-the decompilation's, MIT (`game/LICENSE`). pl_mpeg is MIT. The game itself is SEGA's and is not part of this
+the decompilation's, also CC BY 4.0 (`game/LICENSE`). pl_mpeg is MIT. The game itself is SEGA's and is not part of this
 repository, nor of the installer's packages; what those bring of others' is listed under
 [Packaging](#packaging) (the Windows package's Python brings one library of Microsoft's, said there), and
 Microsoft's headers and libraries, which a build on your computer downloads, stay Microsoft's, under the licence

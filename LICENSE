@@ -5,7 +5,8 @@ The port's own work (port/, compat/, tools/, config/, docs/, the installers and 
 the Creative Commons Attribution 4.0 International licence (CC BY 4.0), whose text follows.
 
 Not under it:
-- game/ is the source of the sakura-wars-1-pc-decomp project, under the MIT licence (game/LICENSE).
+- game/ is the source of the sakura-wars-1-pc-decomp project, under its own copy of the same licence, CC BY 4.0,
+  with its contributors as the licensors (game/LICENSE).
 - third_party/pl_mpeg/ is pl_mpeg by Dominic Szablewski, under the MIT licence (in its file).
 - The game itself, its program, data, artwork and names, is SEGA's. None of it is in this repository, and no
   licence here covers it.
