@@ -6,14 +6,14 @@ once it has been played and looked right.
 ## Played and looked right
 
 - 2026-11-24, by hand: the swim minigame, the battle's attack range and its graphics, and battle map 5 (stage 4):
-  the three files whose globals were moved to their original places in commit db172fe (`text_0045DED0.cpp`,
+  the three files whose globals were moved to their original places in commit 0fc91fd (`text_0045DED0.cpp`,
   `text_0047BB40.cpp`, `text_0050A980.cpp`).
-- 2026-11-24, by ear: the title logo's sound and the battle's music start at their beginning (commit ab2f51b).
+- 2026-11-24, by ear: the title logo's sound and the battle's music start at their beginning (commit 750014d).
 
 ## Also changed and only partly exercised
 
 - The eleven functions whose results are now zero-extended as in the original (`config/narrow.json`, commit
-  ebd45f2): the enemy's AI (`AiFindCharacter`, `AiFindNearest`, `AiPickMoveCell`, `AiPickCellNearPlayers`), the
+  59771f7): the enemy's AI (`AiFindCharacter`, `AiFindNearest`, `AiPickMoveCell`, `AiPickCellNearPlayers`), the
   battle's command menu (`SlgCommandMenuMode`, `SlgCommandAt`, `SlgMenuItemAtPointer`), `SlgFindNearestReachActor`,
   `SlgFindPlacementOfType`, `KoumaGenFindUnit`, and the map's stairs (`MapPushStairsTeito`). By hand on
   2026-11-26 and right: the enemies' moves on their turn, the battle menus under the mouse, and walking the
@@ -29,8 +29,9 @@ once it has been played and looked right.
   taken out on 2026-11-26: the game is always shown 4:3). By hand on 2026-11-26 (Windows 11, the Visual Studio
   build): the volume by ear, the window coming back where it was dragged to, Alt+Enter remembered, and "in
   background" both ways (with "run" the sound stopped while the game went on: every sound buffer is now made to
-  play in the background and the port silences them itself for "pause"; then right). Not tried: the volume in a
-  movie; the pad switched off and the dead zone with a real pad; all of it in the clang build and under Wine.
+  play in the background and the port silences them itself for "pause"; then right). Also by hand that day: the
+  volume in a movie, the pad switched off and the dead zone with a real pad, and the display settings in the
+  clang build with Wine on Linux.
 - A battle started from the debug menu or `-stage` stops at its end with the game's FILE OPEN ERROR for
   `sakura1\icatch\ic0000.spr`: no story scene, so chapter 0's eyecatch (`LoadEyecatch`). Not a fault: it stays.
 
@@ -56,12 +57,12 @@ as the original has it unless it can go wrong.
 - To watch: Kohran's special attack with a target. Her first robot, once it has turned to the target
   (`KoranRobo`, `frame`), is placed by a number nothing sets, in the original as well (a stack slot). It can't
   stop the game (the robot's end goes by the clock); the robot may show in a different place for a moment than
-  the original's does.
+  the original's does. Played by hand on 2026-11-26, both of her mechs: nothing odd seen.
 
 ## Still to try by hand
 
-- Kohran's special attack with a target in reach (see "To watch" above): played by hand on 2026-11-26, nothing
-  odd seen. The specials of the second mechs (unit types 8 to 14, from battle 12 on) were not played by hand.
+- The other members' specials with their second mechs (unit types 8 to 14, from battle 12 on; Kohran's was played
+  by hand on 2026-11-26 and right).
   The debug menu's special attack test (page 5, third row) plays one by its unit type, but only in a battle,
   and there it puts its own map in place of the battle's (`StartBattleAction`, the first time): in battle 20,
   types 1, 2, 5, 8, 12 and 13 then stopped the game, at a different place each run for type 5, reading the
@@ -83,8 +84,8 @@ as the original has it unless it can go wrong.
   on the Linux of its own too (2026-11-26). Not seen: a real pad there, and the installer from a DVD mounted there.
 - Text with another font than MS Gothic (`Port_CreateFontIndirectA`, `StandIn` in `port/win.cpp`): since
   2026-11-26 each character is drawn in MS Gothic's place for it (see Linux with Wine above). To look at with
-  such a font: a message of three lines, the save menu, the battle's windows, a minigame's text (its font is
-  another size), and the trust panels.
+  such a font through a chapter on Linux on 2026-11-26 and right: messages, the save menu, the battle's windows.
+  Not seen with it: a minigame's text (its font is another size) and the trust panels.
 - A game pad in the hand (`port/dinput.cpp`). By hand on 2026-11-26 with an Xbox pad: buttons, the
   directional pad and the stick, the settings' pad switch and dead zone, the options' pad configuration. Unplugged
   and plugged in again, it did nothing until the game was started again: once it was gone, the port took the
@@ -110,27 +111,25 @@ as the original has it unless it can go wrong.
     says it failed (tried with a stand-in for xwin that fails, no download; Cancel ends the wait at once). Not
     seen: the new retries with a connection really broken, and how much of a second attempt is fetched again
     (xwin keeps the packages that arrived whole; one cut off midway is fetched from its start).
-  - **A build of the Windows package on Windows 10.** The package's program has no console, and every compiler
-    it started got a console of its own: on Windows 11 with Windows Terminal as the default terminal, some 550
-    consoles in two and a half minutes, until the computer came near the end of its memory. The compiler is now
-    started without a window (`tools/clangcc.py`); on Windows 11 a build started by a double click was watched on
-    2026-11-26 and no console showed. Not seen: the same on Windows 10.
+  - **A build of the Windows package without a console.** The package's program has no console, and every
+    compiler it started got a console of its own: on Windows 11 with Windows Terminal as the default terminal,
+    some 550 consoles in two and a half minutes, until the computer came near the end of its memory. The compiler
+    is now started without a window (`tools/clangcc.py`); on Windows 11 a build started by a double click was
+    watched on 2026-11-26 and no console showed. On a newly installed Windows 10 the package installed and built
+    the game; whether a console showed there was not noted.
   - **The window with long folder names.** The Build page's last line and the last page's "Delete them" button
     were cut off with the test's long folders; since 2026-11-26 the window grows to the height its page needs
     (seen with the same folders, Windows package). Not seen: the same on Linux, and the window made small by hand.
-  - **A Linux desktop of its own.** On WSLg the window is drawn with the X server's own plain fonts, as under
-    xvfb: every text is there and can be read, none is cut off, but it is not what a desktop with its fonts
-    shows. Not seen: the AppImage started from a file manager, its icon, a display scaled to 150% or 200%, and
-    the Open the folder and Play buttons there.
+  - **A Linux desktop of its own.** On 2026-11-26 the AppImage installed and built the game on a Linux desktop,
+    and the game played. Its window is drawn with the X server's own plain fonts (its Python's Tk has no Xft).
+    Not noted: its icon in a file manager, and a display scaled to 150% or 200%.
   - **The pipeline on GitLab.** Run by hand on 2026-11-26: "Run pipeline" built both packages, and both installed
-    the game (Windows, Linux). The test tag `v0.9-test-1` started nothing: the pattern of a release's tag took one
-    `-` and no more; it now takes more (`v0.9-test-1`, still not `v1`, `0.1` or `version-9.1`). With that, a
-    test tag built both packages, uploaded them and made the release with its links (2026-11-26).
-  - **`packaging/ci_python.ps1` on the Windows runner.** Here only its download and check ran (`-VerifyOnly`:
-    the installer arrived, 27 MB, with the SHA-256 written in the script, and a wrong file was refused); the
-    installing was not run, so as not to install a Python on this computer. With it goes the Windows package
-    built with Python 3.12.10: the ones tested were built with 3.10.6. (Python 3.12.10's licence has the part
-    about Microsoft's library that the installer quotes: `packaging/build_windows.py` stops if it has not.)
+    the game (Windows, Linux). A first test tag started nothing: the pattern of a release's tag took one `-` and
+    no more; it now takes more (`v1.0-beta-2`, still not `v1`, `0.1` or `version-9.1`). With that, a test tag
+    built both packages, uploaded them and made the release with its links (2026-11-26).
+  - **`packaging/ci_python.ps1` on the Windows runner.** It ran in the pipelines of 2026-11-26, and the Windows
+    package built there (with Python 3.12.10) installed the game. (Python 3.12.10's licence has the part about
+    Microsoft's library that the installer quotes: `packaging/build_windows.py` stops if it has not.)
   - **A Windows newly installed.** On 2026-11-26 the Windows package installed the game and the game ran in Windows
     Sandbox (a clean Windows 11, without the Visual C++ runtime that other programs bring), and on a newly
     installed Windows 10 (a virtual machine).

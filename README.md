@@ -1,13 +1,14 @@
 # Sakura Wars (PC) port
 
 A port of the Windows release of *Sakura Wars* (`ADVcore.exe`, the 2006 re-release) to current systems, built from
-its decompilation, [sakura-wars-1-pc-decomp](../sakura-wars-1-pc-decomp). The original needs a locale emulator
+its decompilation, [sakura-wars-1-pc-decomp](https://gitlab.com/johnny-d-cat-group/sakura-wars-1-pc-decomp). The original needs a locale emulator
 (its text is Shift-JIS) and a DirectDraw wrapper such as DxWnd (it asks for an exclusive 640x480 16-bit screen).
 This build needs neither.
 
 **Status: playable, not yet played through.** Every script and every battle starts and runs; scenes, battles,
 minigames, movies, saving and the theatre have been played in part, in a resizable window, on a system that isn't
-Japanese, with a game pad, and on Linux with Wine. See [What isn't done](#what-isnt-done).
+Japanese, with a game pad, and on Linux with Wine; the installer's packages have installed and built it on
+Windows 10, Windows 11 and Linux. See [What isn't done](#what-isnt-done).
 
 ## No proprietary files
 
@@ -33,7 +34,7 @@ The game's source in `game/` is the decompilation's, compiled as it is. Everythi
 | Install | A registry key under `HKEY_LOCAL_MACHINE`, or it won't start | None: it runs from the folder the game's data is in |
 | Timing | `GetTickCount` (15.6 ms steps), a loop that spins while it waits | A millisecond clock; the loop sleeps |
 | Debug menu and trace | Compiled out of the release | Back, with `-debug` |
-| Settings | The cursor's speed, the voices, the keys and the pad's buttons, in the option menu | Those, and the port's own (the window, the scaling, the volume, the pad, the language) on a page of the same menu, kept in `SAVE\port.ini` |
+| Settings | The cursor's speed, the voices, the keys and the pad's buttons, in the option menu | Those, and the port's own (the window, the scaling, the volume, the pad) on a page of the same menu, kept in `SAVE\port.ini` |
 | Cursor | Moved every frame but drawn again only when something else on the screen changed: about 10 times a second on a still screen (the title's menu, a message waiting) | Drawn again whenever it has moved: 60 times a second |
 
 Sound still goes through DirectSound and the Windows audio codecs, as in the original. The port keeps a silent
@@ -124,11 +125,12 @@ builds that on your computer, from the source it brings and your own `ADVcore.ex
   lays it out), name the folder instead: then nothing is downloaded and the installer needs no network.
 - **A few minutes, and about 1 GB** in a work folder: `%LOCALAPPDATA%\SW1Port` on Windows, `~/.cache/sw1port` on
   Linux (the variable `SW1PORT_WORK` names another place: its `sw1port` folder). What is downloaded and built is kept there, so installing
-  again is quick and needs no download; a download that was interrupted goes on from where it stopped the next
-  time; `build.log` there has all of the build. The last page offers to delete the folder: it isn't needed to
+  again is quick and needs no download. A download that stops (the connection lost) is started again by itself,
+  up to four times; what had arrived whole is kept, for those tries and for the next install. `build.log` there
+  has all of the build. The last page offers to delete the folder: it isn't needed to
   play.
 
-The program built is the clang build of [What isn't done](#what-isnt-done): the game's files unoptimised.
+The program built is the clang build of [What isn't done](#what-isnt-done), optimised as Visual Studio's (`--opt o2`).
 On Linux it is the same Windows program, played with Wine (see [Linux](#linux)). The AppImage wants a Linux with
 glibc 2.34 and GCC 12's libstdc++ or newer (Ubuntu 22.04, Debian 12: what the compiler in it needs; its Python
 needs glibc 2.17 only, and brings its own Tcl/Tk) and
@@ -251,9 +253,11 @@ its default. The port's texts are one table in two languages, `port/text.cpp`.
 
 ### Game pads
 
-A pad can be plugged in at any time. An XInput pad (Xbox and the like) is used if one is connected, else the
-first joystick Windows lists, its buttons in their own order. The directional pad and the left stick move the
-cursor, as the arrow keys do. An XInput pad's buttons, with the game's own default configuration:
+A pad can be plugged in at any time, and plugged in again after it was pulled out. An XInput pad (Xbox and the
+like) is used if one is connected, else the first joystick Windows lists, its buttons in their own order (other
+pads work as XInput ones through Steam Input). The directional pad and the left stick move the cursor, as the
+arrow keys do; on a battle's map it moves twice as fast across as up and down, as the original's does (the map's
+cells are twice as wide as they are high). An XInput pad's buttons, with the game's own default configuration:
 
 | Button | |
 |---|---|
@@ -280,14 +284,17 @@ options, map and attack tests, "defeat all enemies", movie and sound tests, and 
 ## Linux
 
 The port is a Windows program and runs with [Wine](https://www.winehq.org/); the original needed a locale and a
-DirectDraw workaround there too, the port doesn't. Tried with Wine 10 on Ubuntu 26.04 (under WSL): the opening,
-the title, a new game, a battle's opening, text, the game pad's and the mouse's input, an install on a
-case-sensitive disk. Sound decodes without error but was not listened to there.
+DirectDraw workaround there too, the port doesn't. Played on a Linux desktop as the AppImage installs it: a
+chapter through, with its sound, full screen (Alt+Enter) and the other display settings, and with no Japanese
+font installed. Tried with Wine 10 on Ubuntu 26.04 (under WSL) by tests: the opening, the title, a new game, a
+battle's opening, text, the game pad's and the mouse's input, an install on a case-sensitive disk.
 
 - Needs: Wine with its 32-bit part, and a Japanese font for the game's text (Wine draws it with the system's).
   The game asks for MS Gothic. Where that isn't, the port looks for a fixed-width Japanese font itself (IPA
-  Gothic, Takao Gothic, VL Gothic, Noto Sans Mono CJK JP and others) and sizes and places its text as MS
-  Gothic's: without that, a stand-in such as Noto Sans CJK drew the text a third smaller and off centre.
+  Gothic, Takao Gothic, VL Gothic, Noto Sans Mono CJK JP and others) and sizes its text as MS Gothic's, each
+  character in the place MS Gothic gives it: without that, a stand-in such as Noto Sans CJK drew the text a third
+  smaller and the menus off their middle. With no Japanese font at all Wine takes another for the characters,
+  and the text is placed the same way.
   `port.log` (`-log`) names the font taken.
   On Debian and Ubuntu: `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine
   wine32:i386 fonts-ipafont-gothic`. For the installer's windows also `python3-tk`.
@@ -396,7 +403,7 @@ the source there and runs `tools/configure.py --toolchain clang` and ninja.
 registry and makes a release that links to them. A pipeline started by hand ("Run pipeline") only builds them, as
 artifacts. The Windows job asks for a Windows runner (GitLab.com's hosted one, by its tag).
 
-A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`, `v0.9-test-1`) **and is a protected tag**.
+A release's tag is one that looks like a version (`v0.1`, `v1.2.3`, `v1.0-rc1`, `v1.0-beta-2`) **and is a protected tag**.
 A protected tag is a setting of the project on GitLab, not something in the repository: it names a pattern and
 says who may create tags that match it. It matters because a release's tag publishes: without the setting,
 everyone who can push to the repository could push a tag and so put out a release under the project's name; with
@@ -417,12 +424,10 @@ look like a version never makes a release, protected or not.
 What the pipeline runs with is named by version and checked: the two images (Docker's `python` for the AppImage
 and the upload, GitLab's `glab` for the release) by their digest; the Windows job's Python (3.12.10, python.org's
 installer) by the SHA-256 in `packaging/ci_python.ps1`; PyInstaller by `packaging/requirements-windows.txt`; what
-a package is made of by the SHA-256 in the scripts. **The pipeline has not been run yet**: the two scripts were
-run by hand, on Windows 11 (with Python 3.10) and on Ubuntu 26.04. Of `.gitlab-ci.yml` what can be checked
-without GitLab was (2026-11-26): that it parses, that every job has what GitLab asks of a job, the release's tag
-expression against examples, that both images are in their registries under the digests named, and the `release`
-keyword against GitLab's documentation. Of `packaging/ci_python.ps1` the download and its check were run
-(`-VerifyOnly`, which installs nothing); the installing was not. `docs/to-test.md` lists what is left.
+a package is made of by the SHA-256 in the scripts. The pipeline was run on 2026-11-26: by hand (both packages
+built, and each installed the game, on Windows and on Linux) and by a test tag (both built, uploaded, and the
+release made with its links). `packaging/ci_python.ps1 -VerifyOnly` runs only its download and check, installing
+nothing.
 
 ## How it links
 
@@ -456,8 +461,9 @@ objects before the link:
 ## What isn't done
 
 - **Not played through.** Played in part, by hand: the opening, the title and its menu, scenes and their timed
-  choices, movies, saving and loading, the theatre on foot, the post-game mode, minigames, and battles (the first
-  from a save through to the next scene, battle 9, two boss phases). Sound was listened to and is right.
+  choices, movies, saving and loading, the theatre on foot, the post-game mode, minigames, battles (the first
+  from a save through to the next scene, battle 9, two boss phases, Kohran's specials), and a chapter on Linux
+  with Wine. Sound was listened to and is right.
   `docs/to-test.md` lists what is still to try.
 - **Built optimised (`--opt o2`, the default), played in part**: minigames, scenes, movies, the theatre, and battles (the first
   from a save through to the next scene, battle 9, two boss phases). `--opt od` builds without optimisation. The decompiled code leans on things an optimiser doesn't keep: 30 functions are written `void` though
@@ -469,15 +475,17 @@ objects before the link:
   the released game never runs: see [Testing](#testing)). The 39 places the compiler says a variable may be used unset (C4701 and C4703)
   are reviewed: most can't happen, the rest are the original's own and are left as they are, but one that
   could follow a stray pointer (`DecodeBgFadetone`, now reading what the original read). `docs/to-test.md` has the list.
-- **Game pads**: tried only with a test's pretended button presses, not yet with a pad in the hand.
+- **Game pads**: an Xbox pad by hand (its buttons, directional pad and stick, pulled out and plugged in again,
+  the settings' pad switch and dead zone, the options' pad configuration); other pads through Steam Input. A pad
+  that isn't XInput was not tried without Steam.
 - **Linux**: played with Wine (see [Linux](#linux)), not a program of Linux's own. It can be built there, with
   clang, as a Windows program. A native one would mean replacing the window, GDI text, DirectSound and the
   Windows audio codecs, and a 32-bit Linux build of the game's source.
 - **The clang build**: built optimised like Visual Studio's (`--opt o2`, the default), swept (`tools/sweep.py
   --exe ... --map ...`) with the same result as Visual Studio's, every script and battle starting but `0107`,
   and its data laid out as the original's (`tools/layout.py`); battle 4 run through its opening and its first
-  commands beside Visual Studio's build, with the same trace. Not played by hand; under Wine it was
-  run by a test's input into battle 4 (its opening and first picture). Before its code named the game's data by
+  commands beside Visual Studio's build, with the same trace. It is what the installer's packages build: played
+  by hand so, on Windows 10 and 11 and through a chapter on Linux with Wine. Before its code named the game's data by
   address (see [On Linux, with clang](#on-linux-with-clang)), 13 of the 27 battles crashed at their start,
   and 39 functions in all had lost stores (a minigame, bosses' moves, battles' events: nothing a sweep
   reaches). That takes away what clang could make of the game's globals. It doesn't make the rest of the
@@ -485,7 +493,7 @@ objects before the link:
   variables clang itself says are read unset (`g` in text_00421090.cpp, `lastUnit` in text_0042D8C0.cpp, `angle`
   in text_0046D500.cpp, `y` in text_004788F0.cpp) get whatever the optimiser leaves there, as with Visual
   Studio's. `--opt od` still builds it without optimisation.
-- **An English translation.**
+- **An English translation**: being worked on, not part of this version.
 
 ## Layout
 
