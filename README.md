@@ -155,7 +155,8 @@ Microsoft's files), and otherwise sets the game's files up and leaves the buildi
 ### The steps
 
 1. **Checks**: Python, the patch reader, the game's file list, and how the port's program is come by.
-2. **Source**: the game's DVD, or a folder the game is installed in.
+2. **Source**: the game's DVD, or a folder the game is installed in; or a game the port is installed in already,
+   to add English to (see [Installing the English](#installing-the-english)).
 3. **Files**: where the source is and where the game goes (an installed game can get the port in place, or be
    copied), then every one of the game's 7,083 files is confirmed against `config/files.txt` (an installation's by
    their contents; the DVD's as they are read out).
@@ -164,10 +165,12 @@ Microsoft's files), and otherwise sets the game's files up and leaves the buildi
 5. **Build**: says that the port's program is built here and with what; shows Microsoft's licence for the headers
    and libraries the build downloads, and goes on only once you tick that you accept it (or name a folder that
    has them; or they are there from an earlier run).
-6. **Requirements**: whether Windows lacks anything the port loads, with links if so (normally nothing: the port
+6. **English**: whether to install the English resources too, and from what (see
+   [Installing the English](#installing-the-english)). Left off, the install is as without this page.
+7. **Requirements**: whether Windows lacks anything the port loads, with links if so (normally nothing: the port
    has its runtime built in).
-7. **Install**: downloads Microsoft's files if needed, builds the port's program (with the build's output in the
-   window), then writes the game's folder.
+8. **Install**: downloads Microsoft's files if needed, builds the port's program (with the build's output in the
+   window), then writes the game's folder, and last makes the English if it was chosen.
 
 `tools/install.py` does the same from the command line:
 
@@ -194,6 +197,55 @@ that one, the script needs an xdelta3 patch of yours that turns it into the unpr
 that already has the unprotected program needs no patch. Either way the folder gets `ADVcore.original.exe`, which
 is what `tools/configure.py --orig` wants, and, once the port is built, the port as `ADVcore.exe`: so install,
 build, and run the script once more (or copy `build/bin/ADVcore.exe` there yourself).
+
+### Installing the English
+
+The installer can put the English resources ([English](#english)) into the game's folder as well, in two ways:
+
+- **With the port**, in the same install: tick "Install the English resources" on the English page. The English
+  is made after the game's files and the program.
+- **Into a game the port is installed in**: the Source page's "Add English to a game the port is installed in",
+  and that folder. The game's files, the saves and the settings are not touched. If the folder's `ADVcore.exe`
+  was built without English, the port is built again from the installer's source (the Program and Build pages
+  as for an install, with the same choices for Microsoft's files) and replaces it; `ADVcore.original.exe` stays.
+  If it reads English already, those pages are skipped. Run again on a folder that has English, it makes the
+  text again; what you put in its `ENGLISH` folder yourself (pictures, sounds) stays, unless a file of the same
+  name is made.
+
+The English is made on your computer from your own files; the installer brings none of it. The English page
+asks for:
+
+- **the Saturn discs**, both sets: the Japanese ones and the fan translation's (a folder that has their images,
+  or one image each). They are needed for the text (`tools/english.py`).
+- if you have them: **translations** of your own (files in the format `tools/english.py --extra` takes) and
+  **string lists** (`STRINGS.TXT` files, `--strings`), several of each, separated by `;`; a folder of
+  **subtitles** (`.srt` files named as the movies, `MOVIE000.srt`), copied to `ENGLISH\MOVIE`; and a folder of
+  **pictures** you redrew (one that `tools/spr.py decode` wrote, with your PNGs), of which those you changed
+  are built into `ENGLISH` (`tools/spr.py build`).
+- **Start the game in English** (on by default): writes `language = english` into `SAVE\port.ini`, keeping its
+  other lines. Without it, start the game with `-english` or choose English in its settings.
+
+Next checks what can be checked at once: that each disc folder has the discs asked for (the Japanese ones'
+message tables differ from the translation's, so the two the wrong way round are found), that the files are
+there and are text, that the subtitles' folder has `.srt` files and the pictures' folder sidecars. The Install
+page shows `english.py`'s output and how far it is. If a part of the English can't be made, the page says which
+and why; the rest of the install is done, and Back and Install try again.
+
+Which programs read English: a port built with the English code has the text `ENGLISH\STRINGS.TXT` in it (the
+file `port/english.cpp` reads); one built without it (from `main`), and the game's own program, have not. The
+installer looks for it in the folder's `ADVcore.exe` (`tools/install_english.py`).
+
+`tools/install.py` does the same:
+
+```
+python tools/install.py "C:\Program Files (x86)\SEGA\Sakura" C:\Games\Sakura1 --english-jp D:\Saturn\Original --english-en D:\Saturn\Translated --english-start
+python tools/install.py --add-english C:\Games\Sakura1 --english-jp D:\Saturn\Original --english-en D:\Saturn\Translated --build --accept-ms-license
+```
+
+with `--english-extra FILE` and `--english-strings FILE` (each as often as you like), `--english-subtitles DIR`
+and `--english-pictures DIR`. `--add-english FOLDER` builds the port only with `--build` (or takes `--port EXE` if
+that one reads English), and stops if the program there can't read English and neither is given. If the English
+can't all be made, the rest stays done and the exit code is 2.
 
 ## Running
 
@@ -238,7 +290,8 @@ python tools/english.py --pc C:\Games\Sakura1 --saturn-jp PATH\TO\JAPANESE\DISCS
 ```
 
 `docs/english.md` has what is covered (98% of the story's and the battles' messages; the menus' strings are a
-list for you to fill in) and the formats.
+list for you to fill in) and the formats. The installer can do this for you, with the game or into a game the
+port is installed in already: see [Installing the English](#installing-the-english).
 
 The `ENGLISH` folder also holds the pictures and the movies' subtitles: a file there stands in for the game's
 own of the same path, and a movie is subtitled from `ENGLISH\MOVIE\<name>.srt`.

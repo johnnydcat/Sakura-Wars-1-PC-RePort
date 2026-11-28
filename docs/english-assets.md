@@ -155,6 +155,11 @@ which have for each PC file its Saturn pictures or the reason there is none. Wit
 2. `python tools/spr.py build OUT\pc GAME\ENGLISH`;
 3. start the port with `-english`.
 
+The installer does step 2 for you: name `OUT\pc` as the pictures' folder on its English page (or
+`tools/install.py --english-pictures OUT\pc`), with an install or when adding English to a game the port is in.
+It also copies a folder of `.srt` subtitles to `GAME\ENGLISH\MOVIE` (`--english-subtitles DIR`). See README,
+"Installing the English".
+
 An edit must keep the PNG's size and each picture's place on a sheet. Colours are free (5 bits a channel are
 kept); a pixel is transparent or not (alpha under 128: transparent); pure cyan is the game's colour key.
 PNGs read: 8 bits a channel, grey, RGB, palette or with alpha, not interlaced.

@@ -26,6 +26,12 @@ goes to `GAME\ENGLISH` (`--out` for elsewhere). `--report FILE` writes every mes
 Why both Saturn versions: the PC's messages are matched to the Saturn's by their *Japanese* text, and the
 English is then the translation's message of the same scene and number.
 
+The installer runs it for you (README, "Installing the English"): in the same install as the port, with its
+English page ticked, or into a game the port is installed in already (the Source page's "Add English to a game
+the port is installed in"; `tools/install.py --add-english FOLDER`). It takes the same discs, your `--extra` and
+`--strings` files, and can also copy your subtitles and build your pictures into `ENGLISH`, and set the game to
+start in English. Run again, it makes the text again.
+
 ## What is covered
 
 Counts of 2026-11-26, PC game against translation v2.1. The PC scenes 0107, 1008 and 1009 have no Saturn
