@@ -10,6 +10,12 @@ is come by: built here (tools/portbuild.py; the installer's packages bring the c
 headers and libraries are downloaded once the player has ticked that Microsoft's licence is accepted, or are taken
 from a folder; 6. says whether Windows lacks anything the port needs, with links; 7. builds and installs.
 Standard library only (tkinter).
+
+Where this source has tools/english.py, a page after the Build step offers the English resources
+(tools/install_english.py: made here from the player's own Saturn discs and files, after the game and the
+program), and the Source step has a third choice: adding English to a game the port is installed in already.
+For that the game's files are not copied, and the Program and Build steps are skipped if the program there
+reads English already; if it doesn't, the port is built from this source and replaces it.
 """
 import hashlib
 import os
@@ -24,11 +30,15 @@ from tkinter import filedialog, messagebox, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install  # noqa: E402
+import install_english  # noqa: E402
 import licences  # noqa: E402
 import portbuild  # noqa: E402
 
-STEPS = ("Checks", "Source", "Files", "Program", "Build", "Requirements", "Install")
-BUILD, READY, LAST = 4, 5, 6   # the pages that are asked about by number
+STEPS = ("Checks", "Source", "Files", "Program", "Build") + (("English",) if install_english.AVAILABLE else ()) + (
+    "Requirements", "Install")
+FILES, PROGRAM, BUILD = 2, 3, 4   # the pages that are asked about by number
+ENGLISH = STEPS.index("English") if "English" in STEPS else None
+READY, LAST = len(STEPS) - 2, len(STEPS) - 1
 OK, BAD, NOTE = "OK", "No", "-"   # the marks of the first page's rows (plain letters: every font has them)
 WRAP = 500
 
@@ -92,6 +102,20 @@ class App(tk.Tk):
         self.sdk_folder = tk.StringVar()
         for var in (self.sdk_from, self.accepted, self.sdk_folder):
             var.trace_add("write", lambda *_: self.build_changed())
+        # the English (tools/install_english.py): whether it is installed, and from what
+        self.english = tk.BooleanVar(value=False)
+        self.en_japanese, self.en_translated = tk.StringVar(), tk.StringVar()
+        self.en_extra, self.en_strings = tk.StringVar(), tk.StringVar()
+        self.en_subtitles, self.en_pictures = tk.StringVar(), tk.StringVar()
+        self.en_start = tk.BooleanVar(value=True)
+        self.english_ok = False      # what the English page names is confirmed
+        for var in (self.english, self.en_japanese, self.en_translated, self.en_extra, self.en_strings,
+                    self.en_subtitles, self.en_pictures):
+            var.trace_add("write", lambda *_: self.english_changed())
+        # adding English to a game the port is installed in ("add"): what its folder has
+        self.add_reads = False       # its ADVcore.exe reads English already
+        self.add_has = False         # it has an ENGLISH folder already
+        self.prebuilt_english = install.PORT.exists() and install_english.reads_english(install.PORT)
 
         style = ttk.Style(self)
         base = ("Segoe UI", 10) if os.name == "nt" else ("TkDefaultFont", 10)
@@ -99,6 +123,7 @@ class App(tk.Tk):
         style.configure("TButton", padding=(10, 3))
         style.configure("Title.TLabel", font=(base[0], 15))
         style.configure("Step.TLabel", foreground="#666666", padding=(14, 5))
+        style.configure("Skipped.TLabel", foreground="#b0b0b0", padding=(14, 5))
         style.configure("Now.TLabel", font=(base[0], 10, "bold"), padding=(14, 5))
         style.configure("Good.TLabel", foreground="#18794e")
         style.configure("Bad.TLabel", foreground="#b42318")
@@ -134,13 +159,19 @@ class App(tk.Tk):
         for child in self.body.winfo_children():
             child.destroy()
         for n, label in enumerate(self.step_labels):
-            label.configure(style="Now.TLabel" if n == page else "Step.TLabel")
+            label.configure(style="Now.TLabel" if n == page else "Skipped.TLabel" if self.skipped(n) else "Step.TLabel")
         self.next_button.configure(text="Install" if page == READY else "Close" if page == LAST else "Next", state="normal")
         self.back_button.configure(state="normal" if 0 < page < LAST else "disabled")
         self.cancel_button.configure(state="normal")
-        (self.page_checks, self.page_source, self.page_files, self.page_program, self.page_build,
-         self.page_requirements, self.page_install)[page]()
+        pages = {"Checks": self.page_checks, "Source": self.page_source, "Files": self.page_files,
+                 "Program": self.page_program, "Build": self.page_build, "English": self.page_english,
+                 "Requirements": self.page_requirements, "Install": self.page_install}
+        pages[STEPS[page]]()
         self.fit()
+
+    def skipped(self, page: int) -> bool:
+        """Whether a step doesn't apply: adding English to a port that reads it needs no program and no build."""
+        return self.kind.get() == "add" and self.checked and self.add_reads and page in (PROGRAM, BUILD)
 
     def fit(self) -> None:
         """Makes the window as high as its page needs, if it is not: a long folder name makes a page's texts
@@ -187,12 +218,23 @@ class App(tk.Tk):
             return
         if self.page == LAST:
             self.destroy()
+        elif self.page == ENGLISH and self.english.get() and not self.english_ok:
+            self.check_english()   # (it goes on when all is well)
         else:
-            self.show(self.page + 1)
+            self.show(self.following(self.page))
+
+    def following(self, page: int) -> int:
+        page += 1
+        while self.skipped(page):
+            page += 1
+        return page
 
     def back(self) -> None:
         if not self.busy and self.page > 0:
-            self.show(self.page - 1)
+            page = self.page - 1
+            while page > 0 and self.skipped(page):
+                page -= 1
+            self.show(page)
 
     def cancel(self) -> None:
         if self.busy:
@@ -260,7 +302,7 @@ class App(tk.Tk):
                 self.messages.put(("done", job(Feed(self.messages, self.stop)), None))
             except (Cancelled, portbuild.Stopped):
                 self.messages.put(("done", None, "Stopped."))
-            except (install.InstallError, portbuild.BuildError, OSError) as e:
+            except (install.InstallError, install_english.EnglishError, portbuild.BuildError, OSError) as e:
                 self.messages.put(("done", None, str(e)))
             except Exception as e:   # (shown, not lost with the thread)
                 self.messages.put(("done", None, f"{type(e).__name__}: {e}"))
@@ -337,10 +379,14 @@ class App(tk.Tk):
         self.heading("Where is your copy of the game?")
         self.dvds = install.find_dvds()
         found = f"Found in drive {self.dvds[0]}" if self.dvds else "No drive holds it at the moment."
-        for value, title, detail in (
-                ("dvd", "On its DVD", f"The game's files are read from the disc (or a copy of the disc's files). {found}"),
-                ("installed", "In a folder it is installed in",
-                 "The port is added to that folder, or the game is copied to a new one, with your saves.")):
+        choices = [("dvd", "On its DVD", f"The game's files are read from the disc (or a copy of the disc's files). {found}"),
+                   ("installed", "In a folder it is installed in",
+                    "The port is added to that folder, or the game is copied to a new one, with your saves.")]
+        if install_english.AVAILABLE:
+            choices.append(("add", "Add English to a game the port is installed in",
+                            "Only the English resources are added (and the port's program built again if the one "
+                            "there can't read English). The game's files and your saves stay as they are."))
+        for value, title, detail in choices:
             ttk.Radiobutton(self.body, text=title, variable=self.kind, value=value, command=self.forget_check).pack(anchor="w", pady=(8, 0))
             ttk.Label(self.body, text=detail, wraplength=WRAP - 30, foreground="#666666", justify="left").pack(anchor="w", padx=(22, 0))
 
@@ -348,7 +394,8 @@ class App(tk.Tk):
 
     def forget_check(self) -> None:
         self.checked, self.program, self.unprotected = False, None, None
-        if self.page == 2 and not self.busy:
+        self.add_reads = self.add_has = False
+        if self.page == FILES and not self.busy:
             self.next_button.configure(state="disabled")
             if getattr(self, "check_result", None) is not None and self.check_result.winfo_exists():
                 self.check_result.configure(text="", style="TLabel")
@@ -359,8 +406,13 @@ class App(tk.Tk):
             self.source.set(str(self.dvds[0]) if getattr(self, "dvds", None) else "")
         if not dvd and install.kind_of(Path(self.source.get() or ".")) != "installed":
             self.source.set("")
-        self.heading("The game's files")
-        if dvd:
+        add = self.kind.get() == "add"
+        self.heading("The game's folder" if add else "The game's files")
+        if add:
+            self.text("The folder of the game the port is installed in (the one with ADVcore.exe and SAKURA1). The "
+                      "English is added to it; its game files, saves and settings stay as they are.", pady=(0, 2))
+            self.folder_row(self.body, self.source, "The game the port is installed in")
+        elif dvd:
             self.text("The DVD (its drive, or a folder with a copy of its files):", pady=(0, 2))
             self.folder_row(self.body, self.source, "The game's DVD")
             self.text("Install the game to:", pady=(4, 2))
@@ -376,7 +428,7 @@ class App(tk.Tk):
             self.place_changed()
         row = ttk.Frame(self.body)
         row.pack(fill="x", pady=(8, 6))
-        self.check_button = ttk.Button(row, text="Check the files", command=self.check_files)
+        self.check_button = ttk.Button(row, text="Check the folder" if add else "Check the files", command=self.check_files)
         self.check_button.pack(side="left")
         self.check_bar = ttk.Progressbar(row, maximum=1000)
         self.check_bar.pack(side="left", fill="x", expand=True, padx=(10, 0))
@@ -392,7 +444,7 @@ class App(tk.Tk):
     def folders(self) -> tuple[Path, Path]:
         """The source and the game's folder as the pages have them."""
         source = Path(self.source.get().strip()).resolve()
-        if self.kind.get() == "installed" and self.in_place.get():
+        if self.kind.get() == "add" or (self.kind.get() == "installed" and self.in_place.get()):
             return source, source
         return source, Path(self.dest.get().strip()).resolve()
 
@@ -400,6 +452,9 @@ class App(tk.Tk):
         if self.busy:
             return
         kind = self.kind.get()
+        if kind == "add":
+            self.check_port_folder()
+            return
         if not self.source.get().strip() or (not self.dest.get().strip() and not (kind == "installed" and self.in_place.get())):
             self.check_result.configure(text="Name the folders first.", style="Bad.TLabel")
             return
@@ -457,10 +512,75 @@ class App(tk.Tk):
             text += f"\n{to_write / (1 << 20):,.0f} MB to write to {dest}." if dest != source else "\nThe port goes into this folder; the game's files stay as they are."
             self.check_text = text
             self.check_result.configure(text=text, style="Good.TLabel" if not differ else "TLabel")
-            if self.page == 2:
+            if self.page == FILES:
                 self.next_button.configure(state="normal")
 
         self.work(job, done, on_progress=lambda a, b, _unit: self.check_bar.configure(value=a * 1000 // max(b, 1)))
+
+    def making(self) -> str:
+        """How the port's program is come by: "prebuilt", "build", "none" (as self.plan), or "keep" when English
+        is added to a port that reads it already. Adding English to one that doesn't builds it (or takes a
+        checkout's build, if that one reads English)."""
+        if self.kind.get() != "add":
+            return self.plan
+        if self.add_reads:
+            return "keep"
+        if self.plan == "prebuilt" and self.prebuilt_english:
+            return "prebuilt"
+        return "build" if self.can_build else "none"
+
+    def check_port_folder(self) -> None:
+        """The Files page when English is added: the folder is a game with the port, and what its program is."""
+        if not self.source.get().strip():
+            self.check_result.configure(text="Name the folder first.", style="Bad.TLabel")
+            return
+        folder, _ = self.folders()
+        self.check_button.configure(state="disabled")
+        self.check_result.configure(text="Checking...", style="TLabel")
+
+        def job(feed):
+            reads, before, has = install.port_folder(folder)
+            if not reads:
+                if not (self.plan == "prebuilt" and self.prebuilt_english) and not self.can_build:
+                    raise install.InstallError(
+                        f"The port's program there was built without English, and there is no compiler here to "
+                        f"build one that can ({self.compiler}). The installer's packages bring one.")
+                if before is None:
+                    raise install.InstallError(
+                        f"The port's program there was built without English. To build one that can, the original "
+                        f"program is needed, and {folder} has no {install.ORIGINAL}.")
+            return reads, before, has
+
+        def done(result, error):
+            self.check_button.configure(state="normal")
+            if error:
+                self.check_result.configure(text=error, style="Bad.TLabel")
+                return
+            reads, before, has = result
+            self.add_reads, self.add_has, self.checked = reads, has, True
+            self.program = before
+            self.unprotected = before[1] if before and before[2] == "unprotected" else None
+            if reads:
+                text = "The port is installed here, and its program reads English: it stays as it is."
+            else:
+                text = ("The port is installed here, but its program was built without English. The port is built "
+                        "again from this installer's source and replaces ADVcore.exe; " + install.ORIGINAL +
+                        ", your saves and the settings stay." if self.making() == "build" else
+                        f"The port is installed here, but its program was built without English: it is replaced "
+                        f"by {install.PORT}, which reads English.")
+            if has:
+                text += ("\nIt has English already: the English text is made again. Files you put in its ENGLISH "
+                         "folder yourself stay, unless one of the same name is made.")
+            self.check_text = text
+            self.check_result.configure(text=text, style="Good.TLabel")
+            self.english.set(True)
+            for n, label in enumerate(self.step_labels):
+                label.configure(style="Now.TLabel" if n == self.page else "Skipped.TLabel" if self.skipped(n) else "Step.TLabel")
+            if self.page == FILES:
+                self.next_button.configure(state="normal")
+            self.fit()
+
+        self.work(job, done)
 
     # ---- 4: the original program, and its patch
 
@@ -526,7 +646,7 @@ class App(tk.Tk):
             self.unprotected, note = result
             self.patch_text = f"Patched, it is the unprotected program the port is built from. {note}"
             self.patch_result.configure(text=self.patch_text, style="Good.TLabel")
-            if self.page == 3:
+            if self.page == PROGRAM:
                 self.next_button.configure(state="normal")
 
         self.work(job, done)
@@ -534,11 +654,11 @@ class App(tk.Tk):
     # ---- 5: the port's program, which is built here
 
     def page_build(self) -> None:
-        if self.plan == "prebuilt":
+        if self.making() == "prebuilt":
             self.heading("The port's program")
             self.text(f"It is built already, and is installed as it is: {install.PORT}", "Good.TLabel")
             return
-        if self.plan == "none":
+        if self.making() == "none":
             self.heading("The port's program")
             self.text("It isn't built yet, and there is no compiler here to build it with "
                       f"({self.compiler}). You can go on: the game's files are set up, with the original program "
@@ -581,7 +701,7 @@ class App(tk.Tk):
 
     def build_changed(self) -> None:
         """The Build page's choices have changed: whether it can go on."""
-        if self.page != BUILD or self.plan != "build" or self.busy:
+        if self.page != BUILD or self.making() != "build" or self.busy:
             return
         ready, note = True, ""
         if not self.sdk_here:
@@ -599,6 +719,145 @@ class App(tk.Tk):
                 self.sdk_result.configure(text=note, style="Good.TLabel" if ready else "Bad.TLabel")
                 self.fit()
         self.next_button.configure(state="normal" if ready else "disabled")
+
+    # ---- the English (where this source has tools/english.py)
+
+    def page_english(self) -> None:
+        add = self.kind.get() == "add"
+        self.english_widgets = []
+        self.heading("English")
+        self.text("The port can show the game in English. The English is not part of this installer: it is made "
+                  "now, on this computer, from your own copy of the Saturn version's fan translation (its discs, and "
+                  "the Japanese discs it was made from) and the game's own files. It goes into the folder ENGLISH "
+                  "in the game's folder.")
+        box = ttk.Checkbutton(self.body, text="Install the English resources", variable=self.english)
+        box.pack(anchor="w", pady=(0, 6))
+        if add:
+            self.english.set(True)
+            box.configure(state="disabled")
+        grid = ttk.Frame(self.body)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        def row(n, title, var, buttons):
+            label = ttk.Label(grid, text=title)
+            label.grid(row=n, column=0, sticky="w", padx=(0, 8), pady=2)
+            entry = ttk.Entry(grid, textvariable=var)
+            entry.grid(row=n, column=1, sticky="ew", pady=2)
+            self.english_widgets += [label, entry]
+            for column, (text, command) in enumerate(buttons):
+                button = ttk.Button(grid, text=text, command=command, width=8)
+                button.grid(row=n, column=2 + column, padx=(6, 0), pady=2)
+                self.english_widgets.append(button)
+
+        def folder(var, title):
+            def browse():
+                chosen = filedialog.askdirectory(parent=self, title=title, initialdir=var.get().split(";")[0].strip() or None)
+                if chosen:
+                    var.set(str(Path(chosen)))
+            return browse
+
+        def image(var, title):
+            def browse():
+                chosen = filedialog.askopenfilename(parent=self, title=title, filetypes=[
+                    ("Disc images", "*.iso *.bin *.img"), ("All files", "*.*")])
+                if chosen:
+                    var.set(str(Path(chosen)))
+            return browse
+
+        def files(var, title):
+            def browse():
+                chosen = filedialog.askopenfilenames(parent=self, title=title, filetypes=[
+                    ("Text files", "*.txt"), ("All files", "*.*")])
+                if chosen:
+                    have = [str(p) for p in install_english.split_files(var.get())]
+                    var.set("; ".join(have + [str(Path(p)) for p in chosen if str(Path(p)) not in have]))
+            return browse
+
+        heading = ttk.Label(grid, text="Needed:", foreground="#666666")
+        heading.grid(row=0, column=0, columnspan=4, sticky="w")
+        row(1, "Japanese discs", self.en_japanese, [("Folder...", folder(self.en_japanese, "The Japanese Saturn discs")),
+                                                    ("Image...", image(self.en_japanese, "A Japanese Saturn disc"))])
+        row(2, "Translated discs", self.en_translated, [("Folder...", folder(self.en_translated, "The translated Saturn discs")),
+                                                        ("Image...", image(self.en_translated, "A translated Saturn disc"))])
+        optional = ttk.Label(grid, text="If you have them:", foreground="#666666")
+        optional.grid(row=3, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        row(4, "Translations", self.en_extra, [("Add...", files(self.en_extra, "Translation files of your own"))])
+        row(5, "String lists", self.en_strings, [("Add...", files(self.en_strings, "STRINGS.TXT files of your own"))])
+        row(6, "Subtitles", self.en_subtitles, [("Folder...", folder(self.en_subtitles, "A folder of subtitles (.srt)"))])
+        row(7, "Pictures", self.en_pictures, [("Folder...", folder(self.en_pictures, "A folder of redrawn pictures"))])
+        self.english_widgets += [heading, optional]
+        note = self.text("The discs: a folder that has their images (each disc's data track, .iso), or one image. "
+                         "Translations: files of lines of your own, in the format tools/english.py takes with "
+                         "--extra; string lists: STRINGS.TXT files (--strings); several of each, separated by ;. "
+                         "Subtitles: .srt files named as the movies (MOVIE000.srt). Pictures: a folder that "
+                         "tools/spr.py decode wrote, with your redrawn PNGs; only those you changed are used. The "
+                         "port's docs/english.md and docs/english-assets.md say more.", pady=(6, 4))
+        note.configure(foreground="#666666")
+        start = ttk.Checkbutton(self.body, text="Start the game in English (language = english in SAVE\\port.ini)",
+                                variable=self.en_start)
+        start.pack(anchor="w")
+        self.english_widgets += [note, start]
+        self.english_result = self.text("", pady=(6, 0))
+        self.english_shown()
+        if self.english.get() and self.english_ok:
+            self.english_result.configure(text="\n".join(self.english_found), style="Good.TLabel")
+
+    def english_changed(self) -> None:
+        """The English page's choices have changed: they are to be checked again."""
+        self.english_ok = False
+        self.english_shown()
+
+    def english_shown(self) -> None:
+        """The English page's boxes usable or not, as the first box says."""
+        if self.page != ENGLISH or self.busy or not getattr(self, "english_widgets", None):
+            return
+        on = self.english.get()
+        for widget in self.english_widgets:
+            if widget.winfo_exists():
+                widget.configure(state="normal" if on else "disabled")
+        if self.english_result.winfo_exists():
+            self.english_result.configure(text="", style="TLabel")
+        if on and not self.prebuilt_english and self.making() == "prebuilt":
+            self.english_result.configure(
+                style="Bad.TLabel", text=f"Note: the port's program that is installed ({install.PORT}) was built "
+                                         "without English and won't read it. Build it again from this source first.")
+
+    def english_choice(self) -> install_english.Choice:
+        def path(var):
+            text = var.get().strip().strip('"')
+            return Path(text).expanduser().resolve() if text else None
+        return install_english.Choice(
+            path(self.en_japanese), path(self.en_translated),
+            [p.expanduser().resolve() for p in install_english.split_files(self.en_extra.get())],
+            [p.expanduser().resolve() for p in install_english.split_files(self.en_strings.get())],
+            path(self.en_subtitles), path(self.en_pictures), self.en_start.get())
+
+    def check_english(self) -> None:
+        """Next on the English page: what it names is checked (the discs opened and read), then the next page."""
+        choice = self.english_choice()
+        self.english_result.configure(text="Checking...", style="TLabel")
+
+        def job(feed):
+            return install_english.check(choice)
+
+        def done(result, error):
+            if self.page != ENGLISH:
+                return
+            self.next_button.configure(state="normal")
+            if error:
+                self.english_result.configure(text=error, style="Bad.TLabel")
+                return
+            problems, found = result
+            if problems:
+                self.english_result.configure(text="\n".join(problems), style="Bad.TLabel")
+                self.fit()
+                return
+            self.english_found = found
+            self.english_ok = True
+            self.show(self.following(self.page))
+
+        self.work(job, done)
 
     # ---- 6: what the port needs of Windows
 
@@ -632,18 +891,46 @@ class App(tk.Tk):
                     ttk.Label(row, text="(part of Windows: no download known)").pack(side="left")
             ttk.Frame(self.body, height=10).pack()
         source, dest = self.folders()
-        self.heading("Ready to install")
-        lines = [f"From  {source}  ({'the DVD' if self.kind.get() == 'dvd' else 'an installed game'})", f"To    {dest}"]
-        self.copyable("\n".join(lines), 2 + sum(len(line) > 70 for line in lines))
-        does = ["the game's files: " + ("already there" if dest == source else "written if they aren't there yet"),
-                f"{install.ORIGINAL}: the unprotected original program (what the build wants)"]
-        if self.plan == "build":
-            does.insert(0, "the port's program is built first" + (
-                "" if self.sdk_here or self.sdk_from.get() == "folder" else
-                ", after Microsoft's headers and libraries are downloaded (you have accepted their licence)"))
-        does.append("ADVcore.exe: the port" + (" (the copy-protected one there is kept as " + install.PROTECTED_NAME + ")"
-                                                if dest == source and self.program[2] == "protected" else "")
-                    if self.plan != "none" else "the port is not built yet: ADVcore.exe is left out for now")
+        making = self.making()
+        if self.kind.get() == "add":
+            self.heading("Ready to add English")
+            lines = [f"To    {dest}  (a game the port is installed in)"]
+            self.copyable("\n".join(lines), 1 + sum(len(line) > 70 for line in lines))
+            does = ["the game's files, your saves and the settings: they stay as they are"]
+            if making == "keep":
+                does.append("ADVcore.exe: it stays (it reads English already)")
+            else:
+                if making == "build":
+                    does.insert(0, "the port's program is built first" + (
+                        "" if self.sdk_here or self.sdk_from.get() == "folder" else
+                        ", after Microsoft's headers and libraries are downloaded (you have accepted their licence)"))
+                does.append(f"ADVcore.exe: replaced by the port that reads English ({install.ORIGINAL} stays)")
+        else:
+            self.heading("Ready to install")
+            lines = [f"From  {source}  ({'the DVD' if self.kind.get() == 'dvd' else 'an installed game'})", f"To    {dest}"]
+            self.copyable("\n".join(lines), 2 + sum(len(line) > 70 for line in lines))
+            does = ["the game's files: " + ("already there" if dest == source else "written if they aren't there yet"),
+                    f"{install.ORIGINAL}: the unprotected original program (what the build wants)"]
+            if self.plan == "build":
+                does.insert(0, "the port's program is built first" + (
+                    "" if self.sdk_here or self.sdk_from.get() == "folder" else
+                    ", after Microsoft's headers and libraries are downloaded (you have accepted their licence)"))
+            does.append("ADVcore.exe: the port" + (" (the copy-protected one there is kept as " + install.PROTECTED_NAME + ")"
+                                                    if dest == source and self.program[2] == "protected" else "")
+                        if self.plan != "none" else "the port is not built yet: ADVcore.exe is left out for now")
+        if self.english.get():
+            choice = self.english_choice()
+            own = len(choice.extra) + len(choice.strings)
+            does.append("ENGLISH: the English text, made from the Saturn discs" + (
+                f" and {own} file{'s' if own != 1 else ''} of yours" if own else "")
+                + (" (made again: what is there of yours stays)" if self.add_has else ""))
+            if choice.subtitles is not None:
+                count = len(install_english.subtitle_files(choice.subtitles))
+                does.append(f"ENGLISH\\MOVIE: the subtitles ({count} file{'s' if count != 1 else ''})")
+            if choice.pictures is not None:
+                does.append("ENGLISH: the pictures you redrew (those whose PNG differs from the game's)")
+            if choice.start:
+                does.append("SAVE\\port.ini: language = english, so the game starts in English")
         self.text("\n".join(f"{NOTE} {line}" for line in does))
 
     # ---- 7: building and installing
@@ -651,14 +938,16 @@ class App(tk.Tk):
     def page_install(self) -> None:
         source, dest = self.folders()
         kind = self.kind.get()
-        plan = self.plan
+        plan = self.making()
+        english = self.english_choice() if self.english.get() else None
         accepted = plan == "build" and not self.sdk_here and self.sdk_from.get() == "download" and self.accepted.get()
         sdk = Path(self.sdk_folder.get().strip()).resolve() if plan == "build" and not self.sdk_here and self.sdk_from.get() == "folder" else None
-        self.heading("Building and installing" if plan == "build" else "Installing")
+        self.heading(("Building the port and adding English" if plan == "build" else "Adding English") if kind == "add" else
+                     "Building and installing" if plan == "build" else "Installing")
         self.install_bar = ttk.Progressbar(self.body, maximum=1000)
         self.install_bar.pack(fill="x", pady=(0, 4))
         self.install_status = self.text("", pady=(0, 6))
-        self.log = tk.Text(self.body, height=11 if plan == "build" else 7, width=74, font=self.mono, relief="solid",
+        self.log = tk.Text(self.body, height=11 if plan == "build" or english else 7, width=74, font=self.mono, relief="solid",
                            borderwidth=1, wrap="word", padx=6, pady=4, state="disabled")
         self.log.pack(anchor="w", fill="x", pady=(0, 8))
         self.after_install = ttk.Frame(self.body)
@@ -686,15 +975,29 @@ class App(tk.Tk):
             install.writable(dest)   # (before the minutes a build takes)
             if plan == "build":
                 port = portbuild.build(self.unprotected, feed, accepted, sdk)
-            feed.phase("Installing the game's files")
-            dest.mkdir(parents=True, exist_ok=True)
-            if kind == "dvd":
-                install.copy_dvd(source, dest, False, feed)
-            elif dest != source:
-                install.copy_installed(source, dest, False, feed)
+            if kind == "add":   # (the game is there: only the program, if it can't read English)
+                built = True
+                if plan != "keep":
+                    install.finish(dest, self.unprotected, port, feed)
             else:
-                feed.say("Data: already here")
-            return install.finish(dest, self.unprotected, port, feed)
+                feed.phase("Installing the game's files")
+                dest.mkdir(parents=True, exist_ok=True)
+                if kind == "dvd":
+                    install.copy_dvd(source, dest, False, feed)
+                elif dest != source:
+                    install.copy_installed(source, dest, False, feed)
+                else:
+                    feed.say("Data: already here")
+                built = install.finish(dest, self.unprotected, port, feed)
+            failed = []
+            if english is not None:   # (after the rest, which stays whatever happens here)
+                try:
+                    failed = install_english.make(dest, english, feed)
+                except (Cancelled, portbuild.Stopped):
+                    raise
+                except Exception as e:
+                    failed = [f"{type(e).__name__}: {e}"]
+            return built, failed
 
         def done(result, error):
             self.cancel_button.configure(state="disabled" if not error else "normal")
@@ -704,12 +1007,25 @@ class App(tk.Tk):
                 self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(READY)))
                 self.next_button.configure(state="normal")
                 return
+            result, failed = result
             self.installed = True
             self.install_bar.configure(value=1000)
             self.next_button.configure(state="normal")
             buttons = ttk.Frame(self.after_install)
+            if failed:   # (the rest is installed: it is said, and the English can be tried again)
+                self.install_status.configure(
+                    text=("The port is installed" if kind != "add" else "The port is there") + f" in {dest}, but "
+                         "the English could not all be made:\n" + "\n".join(failed) + "\nThe rest is done. Go back "
+                         "and install again to try once more (what was made stays).", style="Bad.TLabel")
+                self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(READY)))
+                self.cancel_button.configure(state="normal")
             if result:
-                self.install_status.configure(text=f"Installed. The game is ready in {dest}.", style="Good.TLabel")
+                if not failed:
+                    self.install_status.configure(
+                        text=(f"English added. The game is ready in {dest}." if kind == "add" else
+                              f"Installed. The game is ready in {dest}.") + (
+                            "" if english is None or english.start else " Start it with -english, or choose English "
+                            "in its settings, to play it in English."), style="Good.TLabel")
                 play = [str(dest / "ADVcore.exe")] if os.name == "nt" else [str(dest / install.LAUNCHER)]
                 ttk.Button(buttons, text="Play", command=lambda: subprocess.Popen(play, cwd=dest)).pack(side="left", padx=(0, 8))
             else:

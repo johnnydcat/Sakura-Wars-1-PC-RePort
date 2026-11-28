@@ -68,6 +68,15 @@ def log(*a):
     print(*a, file=sys.stderr)
 
 
+SHOW_PROGRESS = []   # --progress: how far it is, as lines "progress DONE TOTAL" (for the installer's bar)
+
+
+def progress(done, scenes):
+    """A step done of the scenes' two passes (matching, writing) and the strings."""
+    if SHOW_PROGRESS:
+        print("progress %d %d" % (done, 2 * len(scenes) + 1), file=sys.stderr, flush=True)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Reading
 
@@ -280,7 +289,8 @@ def match_scenes(scenes, glyphs, accept_changed=False):
         return fuzzy[text]
 
     matches = {}
-    for scene in scenes:
+    for n, scene in enumerate(scenes):
+        progress(n, scenes)
         for id, m in scene.pc.items():
             text = pc_text(m)
             here = (scene.name, id)
@@ -390,7 +400,8 @@ def build_scenes(args, jp, en, stats, report, left):
     extra = read_extra(args.extra or [])
     by_text = {number: own for pattern, number, own in extra if pattern is None}
     wide = collections.Counter()
-    for scene in scenes:
+    for n, scene in enumerate(scenes):
+        progress(len(scenes) + n, scenes)
         texts = {}
         for id in sorted(scene.pc):
             match = matches[scene.name, id]
@@ -582,7 +593,10 @@ def main():
                         help="take the Saturn's English also for a line in which the PC replaced two words or more")
     parser.add_argument("--report", help="write every message's match here, with its text")
     parser.add_argument("--ids", help="list the messages left in Japanese here (scene, number, why)")
+    parser.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # (the installer's: see progress())
     args = parser.parse_args()
+    if args.progress:
+        SHOW_PROGRESS.append(True)
     if not args.out:
         args.out = os.path.join(args.pc, "ENGLISH")
     if not os.path.isdir(os.path.join(args.pc, "MACRO")):
@@ -634,7 +648,9 @@ def main():
             f.write("\n")
             for scene, id, how, from_scene, from_id in left:
                 f.write("%s %d %s%s\n" % (scene, id, how, " %s %d" % (from_scene, from_id) if from_scene else ""))
+    progress(2 * len(scenes), scenes)
     build_strings(args, jp, en, glyphs)
+    progress(2 * len(scenes) + 1, scenes)
     log("written to %s" % args.out)
 
 

@@ -44,9 +44,9 @@ import fetch_tools  # noqa: E402
 import licences as licences_ms  # noqa: E402  (tools/licences.py: common puts tools on the path)
 
 REQUIREMENTS = Path(__file__).resolve().parent / "requirements-windows.txt"
-# the scripts the build's steps run (by `this-program SCRIPT.py`): PyInstaller is told of them so that it brings
-# the standard modules they import
-STEPS = ("configure", "icon", "clangcc", "canon", "rcutf8")
+# the scripts the build's steps run (by `this-program SCRIPT.py`), and those of the English step
+# (tools/install_english.py): PyInstaller is told of them so that it brings the standard modules they import
+STEPS = ("configure", "icon", "clangcc", "canon", "rcutf8", "english", "spr")
 # Microsoft's files a package may hold (lower case): the Visual C++ runtime Python comes with. See the top.
 MICROSOFT = ("vcruntime140.dll", "vcruntime140_1.dll")
 # and names of Microsoft's that it must not: Windows' C runtime, and the rest of Visual C++'s

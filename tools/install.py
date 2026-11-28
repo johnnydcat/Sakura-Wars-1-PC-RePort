@@ -3,6 +3,11 @@
 
     python tools/install.py SOURCE FOLDER [--xdelta PATCH] [--port EXE] [--force]
                             [--build [--accept-ms-license] [--sdk DIR]]
+                            [--english-jp DISCS --english-en DISCS [the other --english options]]
+    python tools/install.py --add-english FOLDER --english-jp DISCS --english-en DISCS
+                            [--english-extra FILE ...] [--english-strings FILE ...]
+                            [--english-subtitles DIR] [--english-pictures DIR] [--english-start]
+                            [--port EXE] [--build [--accept-ms-license] [--sdk DIR]]
     python tools/install.py --licenses
 
 (tools/install_gui.py does the same in windows, a step at a time.)
@@ -30,6 +35,21 @@ which then gets only the programs. What it does:
   The build takes minutes, so what can stop the installing is looked at before it: SOURCE and its program, the
   patch, the game's files, whether FOLDER can be written to, the compiler and Microsoft's files.
 
+English (where this source has tools/english.py): --english-jp and --english-en put the English resources into
+FOLDER's ENGLISH folder as well, after the game and the program (tools/install_english.py). They are made here
+from your own files: the text by tools/english.py, from the game and the Saturn version's discs (DISCS: a
+folder with the disc images, or one image; --english-jp the Japanese discs, --english-en the fan translation's),
+with translation files of yours (--english-extra: english.py's --extra) and string lists (--english-strings:
+its --strings), each as often as you like; --english-subtitles DIR copies DIR's .srt files to ENGLISH\\MOVIE;
+--english-pictures DIR builds the pictures redrawn in DIR (a folder tools/spr.py decode wrote) into ENGLISH
+(tools/spr.py build); --english-start writes `language = english` into SAVE\\port.ini, so that the game starts
+in English. If the English can't all be made, the rest of the install stays and the exit code is 2.
+--add-english FOLDER does only that, for a game the port is installed in already: its data is left as it is.
+If its ADVcore.exe can't read English (a port built without it), the port is built from this source (--build,
+as above), or --port EXE is taken if that one can, and it replaces ADVcore.exe; ADVcore.original.exe, the saves
+and the settings stay. Run on a folder that has English, it makes the English again (files of yours in ENGLISH
+stay, unless one of the same name is made).
+
 It runs on Linux as well, where the port is played with Wine: there it also writes sakura1.sh into FOLDER, which
 starts the game.
 
@@ -46,6 +66,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import install_english  # noqa: E402
 import iscab  # noqa: E402
 import licences  # noqa: E402
 import portbuild  # noqa: E402
@@ -435,6 +456,99 @@ def requirements(port: Path) -> list[tuple[str, bool, tuple[str, str] | None]]:
     return [(n, (folder / n).exists() or n.lower().startswith("api-ms-"), LINKS.get(n.lower())) for n in names]
 
 
+def port_folder(folder: Path) -> tuple[bool, tuple | None, bool]:
+    """For adding English to a game the port is installed in: whether its ADVcore.exe reads English already, the
+    original program the port is built from if it doesn't (path, bytes, what: as original() gives them; None if
+    there is none), and whether the folder has English already. An InstallError if it isn't such a folder."""
+    if not folder.is_dir():
+        raise InstallError(f"{folder} is not a folder.")
+    if kind_of(folder) != "installed":
+        raise InstallError(f"{folder} is not a game folder: it has no SAKURA1 folder.")
+    for name in ("MACRO", "SAKURA2"):
+        if child(folder, name) is None:
+            raise InstallError(f"{folder} has no {name} folder: not a whole game.")
+    program = child(folder, "ADVcore.exe")
+    if program is None or not install_english.is_port(program):
+        raise InstallError(f"{folder} has no ADVcore.exe: " if program is None else
+                           f"{program} is not the port's program (it is the game's own, or another): "
+                           "the port is not installed there. Install it first, with English.")
+    found = [p for p in (child(folder, ORIGINAL), child(folder, PROTECTED_NAME)) if p]
+    try:
+        before = original(found) if found else None
+    except OSError as e:
+        raise InstallError(f"{found[0]} can't be read: {e.strerror}") from None
+    return install_english.reads_english(program), before, child(folder, "ENGLISH") is not None
+
+
+def english_choice(args):
+    """The --english-* options as an install_english.Choice (None: no English asked for); stops if they don't
+    make one."""
+    others = (args.english_extra or args.english_strings or args.english_subtitles or args.english_pictures
+              or args.english_start)
+    if not (args.english_jp or args.english_en or others or args.add_english):
+        return None
+    if not (args.english_jp and args.english_en):
+        raise InstallError("the English needs both --english-jp DISCS (the Japanese Saturn discs) and --english-en "
+                           "DISCS (the translated ones)")
+    return install_english.Choice(args.english_jp.resolve(), args.english_en.resolve(),
+                                  [p.resolve() for p in args.english_extra or []],
+                                  [p.resolve() for p in args.english_strings or []],
+                                  args.english_subtitles.resolve() if args.english_subtitles else None,
+                                  args.english_pictures.resolve() if args.english_pictures else None,
+                                  bool(args.english_start))
+
+
+def check_english(choice, ui) -> None:
+    problems, found = install_english.check(choice)
+    if problems:
+        raise InstallError("the English can't be made as asked:\n  " + "\n  ".join(problems))
+    for line in found:
+        ui.say(f"English: {line}")
+
+
+def make_english(dest: Path, choice, ui) -> int:
+    """The English into dest; the exit code (2: not all of it was made)."""
+    failed = install_english.make(dest, choice, ui)
+    if failed:
+        ui.say("The English could not all be made (the rest of the install is done):\n  " + "\n  ".join(failed))
+        return 2
+    ui.say(f"English: ready in {dest / 'ENGLISH'}" + ("" if choice.start else
+           " (start the game with -english, or choose English in its settings)"))
+    return 0
+
+
+def add_english(args, ui) -> int:
+    """--add-english FOLDER: the English, and the port's program if the one there can't read it."""
+    dest = args.add_english.resolve()
+    choice = english_choice(args)
+    reads, before, has = port_folder(dest)
+    ui.say(f"Game: {dest}, with the port" + ("; it has English already, which is made again" if has else ""))
+    check_english(choice, ui)
+    program, port = None, args.port.resolve() if args.port else PORT
+    sdk = args.sdk.resolve() if args.sdk else None
+    if reads:
+        ui.say(f"Program: {dest / 'ADVcore.exe'} reads English: it stays as it is")
+    else:
+        if before is None or before[2] != "unprotected":
+            raise InstallError(f"{dest / 'ADVcore.exe'} can't read English, and the port that can is built from the "
+                               f"unprotected original program, which {dest} doesn't have as {ORIGINAL}")
+        program = before[1]
+        if args.build:
+            portbuild.check(args.accept_ms_license, sdk)
+        elif not port.exists() or not install_english.reads_english(port):
+            raise InstallError(f"{dest / 'ADVcore.exe'} can't read English (it was built without it). Add --build to "
+                               "build the port from this source (with --accept-ms-license or --sdk DIR for "
+                               "Microsoft's files), or give one that can with --port EXE")
+        ui.say(f"Program: {dest / 'ADVcore.exe'} can't read English: it is replaced by "
+               + ("the port built from this source" if args.build else str(port)))
+    writable(dest)
+    if program is not None:
+        if args.build:
+            port = portbuild.build(program, ui, args.accept_ms_license, sdk)
+        finish(dest, program, port, ui)
+    return make_english(dest, choice, ui)
+
+
 class Licences(argparse.Action):
     """--licenses: prints them and stops, as --help does (SOURCE and FOLDER are not asked for)."""
 
@@ -444,15 +558,19 @@ class Licences(argparse.Action):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog="See the top of tools/install.py.")
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n")[0], epilog="See the top of tools/install.py.",
+        usage="%(prog)s SOURCE FOLDER [options]" + (
+            "\n       %(prog)s --add-english FOLDER --english-jp DISCS --english-en DISCS [options]"
+            if install_english.AVAILABLE else "") + "\n       %(prog)s --licenses")
     parser.add_argument("--licenses", action=Licences, nargs=0,
                         help="print what the installer's package carries of others and on what terms (every "
                              "licence's text), and stop")
-    parser.add_argument("source", type=Path, help="the DVD (D:\\) or an installed game's folder")
-    parser.add_argument("folder", type=Path, help="where the game goes")
+    parser.add_argument("source", type=Path, nargs="?", help="the DVD (D:\\) or an installed game's folder")
+    parser.add_argument("folder", type=Path, nargs="?", help="where the game goes")
     parser.add_argument("--xdelta", type=Path, metavar="PATCH",
                         help=f"the xdelta3 patch that unprotects the DVD's ADVcore.exe ({PATCH_NAME})")
-    parser.add_argument("--port", type=Path, metavar="EXE", default=PORT,
+    parser.add_argument("--port", type=Path, metavar="EXE",
                         help="the port's program (default: build/bin/ADVcore.exe)")
     parser.add_argument("--force", action="store_true", help="write the files that are already there again")
     parser.add_argument("--build", action="store_true", help="build the port's program first, with clang (tools/portbuild.py)")
@@ -461,10 +579,44 @@ def main() -> int:
                              "and libraries the build downloads from Microsoft")
     parser.add_argument("--sdk", type=Path, metavar="DIR",
                         help="with --build: a folder that has Microsoft's headers and libraries already (xwin's layout)")
+    if install_english.AVAILABLE:
+        english = parser.add_argument_group("English", "the English resources, made here from your own files (see "
+                                            "the top of tools/install.py)")
+        english.add_argument("--english-jp", type=Path, metavar="DISCS",
+                             help="the Japanese Saturn discs: a folder with their images, or an image")
+        english.add_argument("--english-en", type=Path, metavar="DISCS",
+                             help="the fan translation's Saturn discs: a folder with their images, or an image")
+        english.add_argument("--english-extra", type=Path, metavar="FILE", action="append",
+                             help="a file of translations of your own (tools/english.py's --extra); again for more")
+        english.add_argument("--english-strings", type=Path, metavar="FILE", action="append",
+                             help="a STRINGS.TXT of your own (tools/english.py's --strings); again for more")
+        english.add_argument("--english-subtitles", type=Path, metavar="DIR",
+                             help="a folder of subtitles (.srt files named as the movies): copied to ENGLISH\\MOVIE")
+        english.add_argument("--english-pictures", type=Path, metavar="DIR",
+                             help="a folder that tools/spr.py decode wrote, with your redrawn PNGs: built into ENGLISH")
+        english.add_argument("--english-start", action="store_true",
+                             help="start the game in English (language = english in SAVE\\port.ini)")
+        english.add_argument("--add-english", type=Path, metavar="FOLDER",
+                             help="only add the English to FOLDER, a game the port is installed in (no SOURCE)")
     args = parser.parse_args()
-    source, dest = args.source.resolve(), args.folder.resolve()
+    for name in ("english_jp", "english_en", "english_extra", "english_strings", "english_subtitles",
+                 "english_pictures", "english_start", "add_english"):
+        if not hasattr(args, name):   # (a source without tools/english.py)
+            setattr(args, name, None)
     ui = Console()
+    if args.add_english:
+        if args.source or args.folder:
+            parser.error("--add-english FOLDER takes no SOURCE or FOLDER")
+    elif args.source is None or args.folder is None:
+        parser.error("SOURCE and FOLDER are needed" + (" (or --add-english FOLDER)" if install_english.AVAILABLE else ""))
+    code = 0
     try:
+        if args.add_english:
+            return add_english(args, ui)
+        if args.port is None:
+            args.port = PORT
+        source, dest = args.source.resolve(), args.folder.resolve()
+        choice = english_choice(args)
         kind = kind_of(source)
         if kind is None:
             raise InstallError(f"{source} is neither the game's DVD (no data1.hdr) nor an installed game (no SAKURA1)"
@@ -493,6 +645,8 @@ def main() -> int:
         sdk = args.sdk.resolve() if args.sdk else None
         if args.build:
             portbuild.check(args.accept_ms_license, sdk)
+        if choice is not None:
+            check_english(choice, ui)
         writable(dest)
         if args.build:   # (after all else that can stop it: it takes minutes)
             args.port = portbuild.build(program, ui, args.accept_ms_license, sdk)
@@ -508,6 +662,11 @@ def main() -> int:
             ui.say(f"The port isn't built yet ({args.port} is missing). Run this again with --build, or build it:\n"
                    f"  python tools/configure.py --orig \"{dest / ORIGINAL}\"\n  ninja\n"
                    f"and copy build\\bin\\ADVcore.exe to {dest} (or run this again: the data is left as it is).")
+        if choice is not None:
+            if not install_english.reads_english(dest / "ADVcore.exe"):
+                ui.say("Note: the port's program here can't read English (it is not there yet, or was built "
+                       "without it): the English is made, and is read once the port there is one that can")
+            code = make_english(dest, choice, ui)
         lacking = [name for name, there, _ in requirements(args.port) if not there]
         if lacking:
             ui.say(("Windows lacks what the port needs: " if os.name == "nt" else "To play, this system still needs: ")
@@ -518,7 +677,7 @@ def main() -> int:
         sys.exit(f"install.py: {e}")
     except KeyboardInterrupt:
         sys.exit("\ninstall.py: stopped; run it again to go on")
-    return 0
+    return code
 
 
 if __name__ == "__main__":
