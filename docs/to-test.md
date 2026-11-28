@@ -171,3 +171,28 @@ as the original has it unless it can go wrong.
   - **A Windows newly installed.** On 2026-11-26 the Windows package installed the game and the game ran in Windows
     Sandbox (a clean Windows 11, without the Visual C++ runtime that other programs bring), and on a newly
     installed Windows 10 (a virtual machine).
+- The installer's English step (2026-11-27; README, "Installing the English"). Done by tests that drove the
+  window from inside (its boxes filled by the test, not typed) and by `tools/install.py`, on Windows 11: a whole
+  install from the installed game with English (the port built with Microsoft's files from a folder; the Saturn
+  discs, translation and string files, subtitles and one redrawn picture); English added to a game installed by
+  `main`'s installer, whose program can't read English (the port was built and replaced it; the saves stayed;
+  `SAVE\port.ini`'s language line was changed and its other lines kept); added again to the same folder (no
+  build, the program unchanged, a file put in `ENGLISH` by hand still there); added to a folder whose English
+  pictures can't all be built (said on the last page, the rest done); the English page's checks (the two disc
+  sets the wrong way round, a folder with no disc image, a missing file, no `.srt`, no sidecars); English not
+  chosen (no `ENGLISH` folder, no `port.ini` written); the Windows package built from the branch, through "add
+  English" and `--help`. The game installed each way was started to its title and a new game's first messages,
+  in English, the redrawn picture in its place. Not done:
+  - **The Browse, Folder..., Image... and Add... buttons** (the file dialogs): the tests filled the boxes. Nor
+    several files added one after another with Add....
+  - **The AppImage.** Not built for this: its build needs a Linux file system, and the test's folder was on the
+    Windows disk. Its window, the English page with the X server's plain fonts, and `english.py` run by the
+    AppImage's Python, are not seen.
+  - **Other sources and discs**: from the DVD with English; discs given as one image each (Image...), raw
+    `.bin` images, a set with one disc only.
+  - **Microsoft's files downloaded** when adding English to a folder that needs a build (the tests named a
+    folder that has them).
+  - **Cancel while `english.py` or `spr.py build` runs**, and a game folder on a read-only disk.
+  - **A program that reads English but is older** than the installer's source: it is kept as it is (the test
+    is a text only such a build has, not its version), so a change of the English formats would need it built
+    again by hand.
