@@ -894,7 +894,7 @@ class App(tk.Tk):
         making = self.making()
         if self.kind.get() == "add":
             self.heading("Ready to add English")
-            lines = [f"To    {dest}  (a game the port is installed in)"]
+            lines = [f"To    {dest}"]
             self.copyable("\n".join(lines), 1 + sum(len(line) > 70 for line in lines))
             does = ["the game's files, your saves and the settings: they stay as they are"]
             if making == "keep":
@@ -1012,20 +1012,12 @@ class App(tk.Tk):
             self.install_bar.configure(value=1000)
             self.next_button.configure(state="normal")
             buttons = ttk.Frame(self.after_install)
-            if failed:   # (the rest is installed: it is said, and the English can be tried again)
-                self.install_status.configure(
-                    text=("The port is installed" if kind != "add" else "The port is there") + f" in {dest}, but "
-                         "the English could not all be made:\n" + "\n".join(failed) + "\nThe rest is done. Go back "
-                         "and install again to try once more (what was made stays).", style="Bad.TLabel")
-                self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(READY)))
-                self.cancel_button.configure(state="normal")
             if result:
-                if not failed:
-                    self.install_status.configure(
-                        text=(f"English added. The game is ready in {dest}." if kind == "add" else
-                              f"Installed. The game is ready in {dest}.") + (
-                            "" if english is None or english.start else " Start it with -english, or choose English "
-                            "in its settings, to play it in English."), style="Good.TLabel")
+                self.install_status.configure(
+                    text=(f"English added. The game is ready in {dest}." if kind == "add" else
+                          f"Installed. The game is ready in {dest}.") + (
+                        "" if english is None or english.start or failed else " Start it with -english, or choose "
+                        "English in its settings, to play it in English."), style="Good.TLabel")
                 play = [str(dest / "ADVcore.exe")] if os.name == "nt" else [str(dest / install.LAUNCHER)]
                 ttk.Button(buttons, text="Play", command=lambda: subprocess.Popen(play, cwd=dest)).pack(side="left", padx=(0, 8))
             else:
@@ -1041,6 +1033,13 @@ class App(tk.Tk):
             else:
                 ttk.Button(buttons, text="Open the folder", command=lambda: subprocess.Popen(["xdg-open", str(dest)])).pack(side="left")
             buttons.pack(anchor="w")
+            if failed:   # (the rest is installed: it is said, and the English can be tried again)
+                self.install_status.configure(
+                    text=self.install_status.cget("text").replace("English added. ", "") + "\nBut not all of the "
+                         "English could be made:\n" + "\n".join(failed) + "\nGo back and install again to try once "
+                         "more (what was made stays).", style="Bad.TLabel")
+                self.back_button.configure(state="normal", command=lambda: (self.back_button.configure(command=self.back), self.show(READY)))
+                self.cancel_button.configure(state="normal")
             if plan == "build":
                 work = portbuild.work_dir()
                 note = ttk.Label(self.after_install, wraplength=WRAP, justify="left", foreground="#666666",

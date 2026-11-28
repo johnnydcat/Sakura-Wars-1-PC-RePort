@@ -239,8 +239,8 @@ def build_pictures(dest: Path, folder: Path, ui, log) -> None:
     ui.phase("Building the redrawn pictures (tools/spr.py build)")
     code, last = run_script("spr.py", ["build", folder, dest / "ENGLISH"], dest, ui, log)
     if code:
-        raise EnglishError("some pictures could not be built (each is named above with what is wrong); the others "
-                           "were" if last and "NOT built" in last[-1] else
+        raise EnglishError("some could not be built (the log names each, and why); the others were built"
+                           if last and "NOT built" in last[-1] else
                            "tools/spr.py stopped: " + (last[-1] if last else f"exit code {code}"))
 
 
@@ -257,7 +257,8 @@ def set_language(dest: Path, ui) -> None:
         body = raw.rstrip("\r\n")
         setting = body.split(";")[0].split("#")[0]
         if "=" in setting and setting.split("=", 1)[0].strip().lower() == "language":
-            lines[n] = LANGUAGE_LINE + raw[len(body):]
+            comment = body[len(setting):]   # (a comment after the value stays)
+            lines[n] = LANGUAGE_LINE + (" " + comment.lstrip() if comment else "") + raw[len(body):]
             done = True
     if not done:
         newline = "\r\n" if "\r\n" in data else "\n"
