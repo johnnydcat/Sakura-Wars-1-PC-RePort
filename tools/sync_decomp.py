@@ -40,6 +40,12 @@ def main() -> int:
         print("sync_decomp.py: warning: the decompilation has uncommitted changes; syncing its committed files only")
     stamp = PORT / "game" / "DECOMP_REVISION"
     base = stamp.read_text().strip() if stamp.exists() else None
+    if base and git(decomp, "cat-file", "-e", f"{base}^{{commit}}") is None:
+        # (without its files there is nothing to tell the port's changes from: every file would be taken for
+        # unchanged and copied over them)
+        sys.exit(f"sync_decomp.py: the decompilation has no commit {base} (game/DECOMP_REVISION), the one the port "
+                 "was last synced from: its history was rewritten, or it is another clone. Write in "
+                 "game/DECOMP_REVISION the decompilation's commit whose files game/ was synced from, and run again")
     copied = merged = 0
     conflicts, gone = [], []
     for src, dst, pattern in MAP:
